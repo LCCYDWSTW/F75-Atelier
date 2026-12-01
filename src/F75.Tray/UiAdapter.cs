@@ -598,8 +598,11 @@ namespace F75.Tray
 
         long _lastFwRead;
 
+        static readonly bool NoFwPoll = Environment.GetEnvironmentVariable("F75_NO_FW_POLL") == "1";
+
         void RefreshFirmwareEffect()
         {
+            if (NoFwPoll) return;   // 诊断开关：排除 0x12 轮询对句柄/稳定性的影响
             if (DateTime.UtcNow.Ticks - _lastFwRead < TimeSpan.TicksPerSecond * 5) return;
             _lastFwRead = DateTime.UtcNow.Ticks;
             var dev = _device;
