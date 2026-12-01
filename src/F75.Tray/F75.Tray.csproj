@@ -12,7 +12,7 @@
     <ProjectReference Include="..\F75.Core\F75.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <None Update="wwwroot\index.html">
+    <None Include="wwwroot\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
   </ItemGroup>

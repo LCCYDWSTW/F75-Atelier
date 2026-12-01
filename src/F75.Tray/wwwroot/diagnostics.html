@@ -1,0 +1,151 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>F75 Atelier · 诊断</title><style>
+:root{--bg:#f4f6f3;--ink:#263a35;--muted:#718079;--line:#e1e7e1;--accent:#337d71;--mint:#dcebe4;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 'Segoe UI','Microsoft YaHei UI',sans-serif}
+header{height:64px;border-bottom:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 24px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:750}.mark{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#305c50;color:#fff}
+.shell{max-width:960px;margin:auto;padding:26px 24px 60px}.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 10px}p{margin:0;color:var(--muted);font-size:13px}
+.btn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:8px 12px;font:inherit;cursor:pointer;margin:4px 6px 4px 0}
+.btn:hover{border-color:#9cc0b4}.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+pre{background:#f7f9f5;border:1px solid #e6ece5;border-radius:10px;padding:10px;font:12px/1.5 Consolas,monospace;overflow:auto;max-height:220px;margin:8px 0 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:10px}
+.k{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:12.5px;display:flex;justify-content:space-between;align-items:center;background:#fff}
+.k.on{background:#e7f3ee;border-color:#9cc0b4}.k.err{background:#fdeceb;border-color:#e0a9a4}
+.k small{color:var(--muted)}
+.log{font:12px/1.6 Consolas,monospace;color:#3c4a42;white-space:pre-wrap;max-height:180px;overflow:auto}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs a{padding:8px 14px;border-radius:9px;background:#e8ede8;color:var(--muted);text-decoration:none;font-size:13px}
+.tabs a.on{background:#fff;color:var(--ink);font-weight:650;box-shadow:0 2px 5px #253b3510}
+</style></head><body>
+<header><div class="brand"><span class="mark">F</span> F75 Atelier · 诊断</div><span id="status" style="font-size:12px;color:#718079">正在连接…</span></header>
+<main class="shell">
+  <div class="tabs"><a class="on" href="/">← 返回灯光设置</a></div>
+
+  <section class="card">
+    <h2>连接状态</h2>
+    <p>只读，不发送任何灯光命令。</p>
+    <div><button class="btn" id="refresh">刷新状态</button><button class="btn" id="saveReport">导出诊断 JSON</button></div>
+    <pre id="stateText">—</pre>
+  </section>
+
+  <section class="card">
+    <h2>有线自检</h2>
+    <p>确认当前链路、能否控制、以及主机直推是否在运行。</p>
+    <div><button class="btn" id="wired">运行自检</button></div>
+    <pre id="wiredText">—</pre>
+  </section>
+
+  <section class="card">
+    <h2>竖条灯 A/B 复测</h2>
+    <p>让地址 6 与全灭交替 20 次（约 24 秒）。盯住 Esc 与 F1 之间的竖条：跟着闪说明可控制；完全没反应说明该通道不支持。</p>
+    <div><button class="btn primary" id="strip">开始 A/B</button><button class="btn" id="stripStop">停止</button></div>
+    <div class="log" id="stripLog" style="margin-top:8px">—</div>
+  </section>
+
+  <section class="card">
+    <h2>逐键定位</h2>
+    <p>从第一个键开始，每次只点亮一个地址。看到亮就点「亮」，没亮就点「不亮」，会自动跳到下一个。</p>
+    <div><button class="btn primary" id="startScan">开始逐键</button><button class="btn" id="stopScan">停止</button><span id="scanInfo" style="margin-left:8px;color:#718079"></span></div>
+    <div class="log" id="scanLog" style="margin-top:8px">—</div>
+  </section>
+
+  <section class="card">
+    <h2>全键验证结果</h2>
+    <p>点过的键会记录在这里；未点的显示为「未测」。导出 JSON 可用于交付存档。</p>
+    <div class="grid" id="grid"></div>
+  </section>
+</main>
+<script src="layout.js"></script>
+<script>
+'use strict';
+var $=function(id){return document.getElementById(id)};
+var token=new URLSearchParams(location.search).get('t');
+var keys=window.F75_KEYS||[];
+var results={};   // id -> 'ok' | 'none'
+var lastState=null;
+
+function api(path,body){
+  if(!token) return Promise.reject(new Error('缺少令牌，请从托盘重新打开'));
+  var url='/api/'+path+(path.indexOf('?')>=0?'&':'?')+'t='+encodeURIComponent(token);
+  var opt=body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'};
+  return fetch(url,opt).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j;})});
+}
+function log(el,msg){var t=new Date().toLocaleTimeString();el.textContent=t+'  '+msg+'\n'+el.textContent;}
+
+function renderGrid(){
+  var g=$('grid');g.innerHTML='';
+  keys.forEach(function(k){
+    var d=document.createElement('div');
+    var st=results[k.id];
+    d.className='k'+(st==='ok'?' on':(st==='none'?' err':''));
+    d.innerHTML='<span>'+k.name+'</span><small>'+(st==='ok'?'亮':(st==='none'?'不亮':'未测'))+'</small>';
+    g.appendChild(d);
+  });
+}
+function refresh(){
+  api('state').then(function(s){
+    lastState=s;
+    $('status').textContent=(s.keyboardOnline?'● 已连接 · '+(s.link||''):'○ 未连接');
+    $('stateText').textContent=JSON.stringify(s,null,2);
+  }).catch(function(e){
+    $('status').textContent='○ 未连接';
+    $('stateText').textContent='读取失败：'+e.message;
+  });
+}
+$('refresh').onclick=refresh;
+$('saveReport').onclick=function(){
+  var data={time:new Date().toISOString(),state:lastState,perKeyResults:results};
+  var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='f75-diagnostics-'+Date.now()+'.json';a.click();
+};
+$('wired').onclick=function(){
+  api('diag').then(function(d){
+    $('wiredText').textContent=JSON.stringify(d,null,2);
+    log($('wiredText'),'');
+  }).catch(function(e){$('wiredText').textContent='自检失败：'+e.message;});
+};
+
+var abTimer=null;
+$('strip').onclick=function(){
+  if(abTimer)return;
+  var n=0,on=false;
+  log($('stripLog'),'A/B 开始');
+  abTimer=setInterval(function(){
+    on=!on;n++;
+    api('light',on?{kind:'led',led:6,color:'#ffffff'}:{kind:'off'}).catch(function(){});
+    if(n===1)log($('stripLog'),'已发送：地址 6 与全灭交替');
+    if(n>=20){clearInterval(abTimer);abTimer=null;log($('stripLog'),'A/B 结束：竖条跟着闪=可控制；无反应=该通道不支持');}
+  },1200);
+};
+$('stripStop').onclick=function(){if(abTimer){clearInterval(abTimer);abTimer=null;log($('stripLog'),'已停止');api('light',{kind:'off'}).catch(function(){});}};
+
+var scanTimer=null,scanIdx=0;
+function scanStep(){
+  if(scanIdx>=keys.length){clearInterval(scanTimer);scanTimer=null;log($('scanLog'),'逐键结束，共 '+keys.length+' 个');$('scanInfo').textContent='已完成';return;}
+  var k=keys[scanIdx];
+  $('scanInfo').textContent='当前：'+k.name+'（地址 '+k.id+'）';
+  log($('scanLog'),'点亮 '+k.name+' / '+k.id);
+  api('light',{kind:'led',led:k.id,color:'#ffffff'}).catch(function(e){log($('scanLog'),'发送失败：'+e.message);});
+  var a=document.createElement('button');a.className='btn primary';a.textContent='亮 ✓';
+  var b=document.createElement('button');b.className='btn';b.textContent='不亮 ✕';
+  var box=document.createElement('div');box.style.marginTop='8px';
+  function done(v){results[k.id]=v;renderGrid();box.remove();scanIdx++;scanStep();}
+  a.onclick=function(){done('ok')};b.onclick=function(){done('none')};
+  box.append(a,b);
+  var host=$('scanLog').parentNode;host.querySelectorAll('.scanbar').forEach(function(x){x.remove()});
+  box.className='scanbar';host.appendChild(box);
+}
+$('startScan').onclick=function(){
+  if(scanTimer)return;scanIdx=0;renderGrid();
+  log($('scanLog'),'逐键开始');
+  scanStep();
+  scanTimer=setInterval(function(){},1000);
+};
+$('stopScan').onclick=function(){
+  if(scanTimer){clearInterval(scanTimer);scanTimer=null;}
+  api('light',{kind:'off'}).catch(function(){});
+  log($('scanLog'),'已停止');
+};
+renderGrid();refresh();setInterval(refresh,3000);
+</script></body></html>

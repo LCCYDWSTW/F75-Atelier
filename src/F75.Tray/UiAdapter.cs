@@ -1,0 +1,506 @@
+// F75.Tray — R5.1 共享 UI 适配器：网页与托盘共用唯一控制核心
+// 契约见 README_接入说明.md；仅使用已验证的 0x08 直推，不做任何板载持久化写入。
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading;
+using F75.Atelier.Presentation;
+using F75.Core;
+using F75.Core.Protocol;
+
+namespace F75.Tray
+{
+    public sealed class UiAdapter : IQuickController
+    {
+        public const int Slots = 126;
+
+        // layout.js 的 80 个地址（R1.2 CSV）
+        public static readonly int[] KeyIds = {
+            0,12,18,24,30,36,42,48,54,60,66,72,78,
+            1,7,13,19,25,31,37,43,49,55,61,67,73,79,85,
+            2,8,14,20,26,32,38,44,50,56,62,68,74,80,86,
+            3,9,15,21,27,33,39,45,51,57,63,69,81,87,
+            4,10,16,22,28,34,40,46,52,58,64,70,82,88,
+            5,11,17,35,53,59,77,83,89
+        };
+        static readonly HashSet<int> KeyIdSet = new HashSet<int>(KeyIds);
+
+        readonly object _lock = new object();
+        readonly List<byte[]> _frame = new List<byte[]>(Slots);
+        readonly Random _rnd = new Random(20261201);
+        readonly double[] _twinkle = new double[Slots];
+        readonly Dictionary<int, string> _perKey = new Dictionary<int, string>();
+        readonly List<PresetEntry> _presets = new List<PresetEntry>();
+
+        F75Device _device;
+        DirectEngine _engine;
+        object _ioLock;
+        Thread _ticker;
+        volatile bool _stop;
+
+        int _revision;
+        bool _online;
+        string _link = "none";
+        string _owner = "firmware";
+        bool _on = true;
+        int _brightness = 6;
+        int _speed = 2;
+        string _effect = "solid";
+        string _color = "#8ad0e0";
+        double _phase;
+        string _presetPath;
+        public string LastError = "";
+        public int FramesPushed;
+        public int Commands;
+
+        sealed class PresetEntry
+        {
+            public string Id = "";
+            public string Name = "";
+            public string SettingsJson = "{}";
+        }
+
+        public event Action StateChanged;
+
+        public bool EngineRunning { get { var e = _engine; return e != null && e.Running; } }
+        public int EngineFrames { get { var e = _engine; return e == null ? 0 : e.FramesSent; } }
+
+        public UiAdapter(string presetPath)
+        {
+            _presetPath = presetPath;
+            for (int i = 0; i < Slots; i++) _frame.Add(new byte[] { 0, 0, 0 });
+            LoadPresets();
+        }
+
+        // ------------------------------------------------------------ 绑定设备
+        public void Attach(F75Device device, DirectEngine engine, object ioLock)
+        {
+            _device = device;
+            _engine = engine;
+            _ioLock = ioLock;
+            lock (_lock)
+            {
+                // 2.4G 尚未通过验证：只有有线才允许控制
+                _link = device == null ? "none" : (device.Kind == LinkKind.Wired ? "wired" : "dongle");
+                _online = device != null && device.Kind == LinkKind.Wired;
+                // 启动不发送任何帧；owner 保持 firmware
+            }
+            if (_ticker == null)
+            {
+                _ticker = new Thread(Tick) { IsBackground = true };
+                _ticker.Start();
+            }
+            Raise();
+        }
+
+        public void Detach()
+        {
+            lock (_lock)
+            {
+                try { if (_engine != null && _engine.Running) _engine.Stop(); } catch (Exception) { }
+                _device = null; _engine = null; _ioLock = null;
+                _online = false; _link = "none"; _owner = "firmware";
+            }
+            Raise();
+        }
+
+        // ------------------------------------------------------------ IQuickController
+        public QuickState Snapshot
+        {
+            get
+            {
+                lock (_lock)
+                    return new QuickState(_online, _link, _owner, _on, _brightness, _speed, _effect, _color);
+            }
+        }
+
+        public async System.Threading.Tasks.Task ApplyAsync(QuickPatch patch)
+        {
+            await System.Threading.Tasks.Task.Run(() =>
+            {
+                var node = new JsonObject();
+                if (patch.On.HasValue) node["on"] = patch.On.Value;
+                if (patch.Brightness.HasValue) node["brightness"] = patch.Brightness.Value;
+                if (patch.Speed.HasValue) node["speed"] = patch.Speed.Value;
+                if (patch.Effect != null) node["effect"] = patch.Effect;
+                if (patch.Color != null) node["color"] = patch.Color;
+                if (patch.ClearPerKey) node["clearPerKey"] = true;
+                var r = Patch(node);
+                if (!r.Ok) throw new InvalidOperationException(r.Error);
+            });
+        }
+
+        public void OpenWeb() { OpenWebRequested?.Invoke(); }
+        public event Action OpenWebRequested;
+
+        // ------------------------------------------------------------ 命令
+        public sealed class Result
+        {
+            public bool Ok;
+            public string Error = "";
+            public static Result Fail(string e) { return new Result { Ok = false, Error = e }; }
+            public static Result Good() { return new Result { Ok = true }; }
+        }
+
+        public Result Patch(JsonNode patchNode)
+        {
+            if (patchNode is not JsonObject p) return Result.Fail("patch 必须是对象");
+            lock (_lock)
+            {
+                if (!_online) return Result.Fail("键盘未连接，命令未发送");
+                try
+                {
+                    if (p.TryGetPropertyValue("on", out var onV) && onV != null) _on = onV.GetValue<bool>();
+                    if (p.TryGetPropertyValue("brightness", out var bV) && bV != null)
+                    {
+                        int b = bV.GetValue<int>();
+                        if (b < 0 || b > 9) return Result.Fail("brightness 超出 0..9");
+                        _brightness = b;
+                    }
+                    if (p.TryGetPropertyValue("speed", out var sV) && sV != null)
+                    {
+                        int s = sV.GetValue<int>();
+                        if (s < 0 || s > 4) return Result.Fail("speed 超出 0..4");
+                        _speed = s;
+                    }
+                    if (p.TryGetPropertyValue("effect", out var eV) && eV != null)
+                    {
+                        string e = eV.GetValue<string>();
+                        if (Array.IndexOf(new[] { "solid", "breathing", "rainbow", "wave", "starlight" }, e) < 0)
+                            return Result.Fail("未知灯效：" + e);
+                        _effect = e;
+                    }
+                    if (p.TryGetPropertyValue("color", out var cV) && cV != null)
+                    {
+                        string c = NormalizeColor(cV.GetValue<string>());
+                        if (c == null) return Result.Fail("颜色必须是 #rrggbb");
+                        _color = c;
+                    }
+                    bool clear = false;
+                    if (p.TryGetPropertyValue("clearPerKey", out var cpV) && cpV != null) clear = cpV.GetValue<bool>();
+                    if (clear) _perKey.Clear();
+                    if (p.TryGetPropertyValue("perKey", out var pkV) && pkV is JsonObject pk)
+                    {
+                        foreach (var kv in pk)
+                        {
+                            if (!int.TryParse(kv.Key, out int id) || !KeyIdSet.Contains(id))
+                                return Result.Fail("perKey 含未知键位：" + kv.Key);
+                            string c = NormalizeColor(kv.Value?.GetValue<string>());
+                            if (c == null) return Result.Fail("perKey 颜色非法：" + kv.Key);
+                            _perKey[id] = c;
+                        }
+                    }
+                    _owner = "host";
+                    _revision++;
+                    RenderStatic();
+                    Push();
+                    LastError = "";
+                }
+                catch (Exception ex) { return Result.Fail("命令格式错误：" + ex.Message); }
+            }
+            Raise();
+            return Result.Good();
+        }
+
+        public Result Release()
+        {
+            lock (_lock)
+            {
+                if (_engine != null && _engine.Running)
+                {
+                    try { _engine.Stop(); } catch (Exception ex) { LastError = ex.Message; }
+                }
+                _owner = "firmware";
+                _revision++;
+            }
+            Raise();
+            return Result.Good();
+        }
+
+        public Result SavePreset(string id, string name, JsonNode settings)
+        {
+            if (string.IsNullOrWhiteSpace(id) || id.Length > 64) return Result.Fail("预设 id 非法");
+            if (string.IsNullOrWhiteSpace(name)) name = "未命名";
+            if (name.Length > 40) name = name.Substring(0, 40);
+            lock (_lock)
+            {
+                _presets.RemoveAll(x => x.Id == id);
+                _presets.Add(new PresetEntry { Id = id, Name = name, SettingsJson = (settings ?? new JsonObject()).ToJsonString() });
+                if (_presets.Count > 40) _presets.RemoveAt(0);
+                PersistPresets();
+                _revision++;
+            }
+            Raise();
+            return Result.Good();
+        }
+
+        public Result DeletePreset(string id)
+        {
+            lock (_lock)
+            {
+                _presets.RemoveAll(x => x.Id == id);
+                PersistPresets();
+                _revision++;
+            }
+            Raise();
+            return Result.Good();
+        }
+
+        // ------------------------------------------------------------ 状态
+        public string StateJson()
+        {
+            lock (_lock)
+            {
+                var sb = new StringBuilder();
+                sb.Append("{\"revision\":").Append(_revision);
+                sb.Append(",\"online\":").Append(_online ? "true" : "false");
+                sb.Append(",\"link\":\"").Append(_link).Append("\"");
+                sb.Append(",\"owner\":\"").Append(_owner).Append("\"");
+                sb.Append(",\"on\":").Append(_on ? "true" : "false");
+                sb.Append(",\"brightness\":").Append(_brightness);
+                sb.Append(",\"speed\":").Append(_speed);
+                sb.Append(",\"effect\":\"").Append(_effect).Append("\"");
+                sb.Append(",\"color\":\"").Append(_color).Append("\"");
+                sb.Append(",\"perKey\":{");
+                bool first = true;
+                foreach (var kv in _perKey)
+                {
+                    if (!first) sb.Append(',');
+                    first = false;
+                    sb.Append('"').Append(kv.Key).Append("\":\"").Append(kv.Value).Append('"');
+                }
+                sb.Append("},\"presets\":[");
+                for (int i = 0; i < _presets.Count; i++)
+                {
+                    var p = _presets[i];
+                    if (i > 0) sb.Append(',');
+                    sb.Append("{\"id\":\"").Append(Esc(p.Id)).Append("\",\"name\":\"").Append(Esc(p.Name))
+                      .Append("\",\"settings\":").Append(p.SettingsJson).Append('}');
+                }
+                sb.Append("],\"framesPushed\":").Append(FramesPushed);
+                sb.Append(",\"lastError\":\"").Append(Esc(LastError)).Append("\"");
+                sb.Append('}');
+                return sb.ToString();
+            }
+        }
+
+        // ------------------------------------------------------------ 渲染
+        void RenderStatic()
+        {
+            var c = ParseRgb(_color);
+            double k = _on ? _brightness / 9.0 : 0;
+            var baseC = Scale(c, k);
+            lock (_frame)
+            {
+                for (int i = 0; i < Slots; i++) _frame[i] = new byte[] { 0, 0, 0 };
+                foreach (int id in KeyIds)
+                {
+                    if (id >= Slots) continue;
+                    if (_perKey.TryGetValue(id, out var hex)) _frame[id] = Scale(ParseRgb(hex), k);
+                    else _frame[id] = new byte[] { baseC[0], baseC[1], baseC[2] };
+                }
+            }
+        }
+
+        void RenderDynamic()
+        {
+            double k = _on ? _brightness / 9.0 : 0;
+            var baseC = ParseRgb(_color);
+            lock (_frame)
+            {
+                for (int i = 0; i < Slots; i++) _frame[i] = new byte[] { 0, 0, 0 };
+                for (int idx = 0; idx < KeyIds.Length; idx++)
+                {
+                    int id = KeyIds[idx];
+                    if (id >= Slots) continue;
+                    byte[] c;
+                    switch (_effect)
+                    {
+                        case "breathing":
+                        {
+                            double b = 0.3 + 0.7 * (0.5 + 0.5 * Math.Sin(_phase * 2.0));
+                            c = Scale(baseC, b);
+                            break;
+                        }
+                        case "rainbow":
+                        {
+                            double h = (idx / (double)KeyIds.Length + _phase * 0.08) % 1.0;
+                            c = Scale(Hsv(h), k);
+                            break;
+                        }
+                        case "wave":
+                        {
+                            double w = 0.15 + 0.85 * Math.Max(0, Math.Sin(_phase * 1.6 - idx * 0.22));
+                            c = Scale(baseC, w);
+                            break;
+                        }
+                        case "starlight":
+                        {
+                            if (_rnd.NextDouble() < 0.02) _twinkle[id] = 1.0;
+                            _twinkle[id] = Math.Max(0, _twinkle[id] - 0.05 - _speed * 0.01);
+                            c = Scale(baseC, 0.06 + 0.94 * _twinkle[id]);
+                            break;
+                        }
+                        default:
+                            c = Scale(baseC, 1);
+                            break;
+                    }
+                    _frame[id] = c;
+                }
+            }
+        }
+
+        static bool IsDynamic(string e)
+        {
+            return e == "breathing" || e == "rainbow" || e == "wave" || e == "starlight";
+        }
+
+        void Tick()
+        {
+            while (!_stop)
+            {
+                Thread.Sleep(33);
+                try
+                {
+                    bool need;
+                    lock (_lock) need = _owner == "host" && _online && _on && IsDynamic(_effect);
+                    if (!need) continue;
+                    lock (_lock) _phase += 0.033 * (0.4 + _speed * 0.3);
+                    RenderDynamic();
+                    Push();
+                }
+                catch (Exception ex) { LastError = ex.Message; Thread.Sleep(200); }
+            }
+        }
+
+        void Push()
+        {
+            if (_ioLock == null) return;
+            List<byte[]> frame;
+            lock (_frame) frame = new List<byte[]>(_frame);
+            try
+            {
+                lock (_ioLock)
+                {
+                    if (_device == null) { LastError = "无设备"; return; }
+                    if (_device.Kind != LinkKind.Wired || _engine == null) { LastError = "当前链路不支持主机直推"; return; }
+                    if (!_engine.Running) _engine.Start();
+                    _engine.SetFrame(frame);
+                    FramesPushed++;
+                }
+            }
+            catch (Exception ex) { LastError = ex.GetType().Name + ": " + ex.Message; }
+        }
+
+        void Raise()
+        {
+            var h = StateChanged;
+            if (h != null) { try { h(); } catch (Exception) { } }
+        }
+
+        // ------------------------------------------------------------ 预设持久化（本机文件，不碰硬件）
+        void LoadPresets()
+        {
+            try
+            {
+                if (!File.Exists(_presetPath)) return;
+                using (var doc = JsonDocument.Parse(File.ReadAllText(_presetPath)))
+                {
+                    if (doc.RootElement.ValueKind != JsonValueKind.Array) return;
+                    foreach (var el in doc.RootElement.EnumerateArray())
+                    {
+                        if (el.ValueKind != JsonValueKind.Object) continue;
+                        string id = el.TryGetProperty("id", out var i) ? i.GetString() : null;
+                        string name = el.TryGetProperty("name", out var n) ? n.GetString() : null;
+                        string settings = "{}";
+                        if (el.TryGetProperty("settings", out var s) && s.ValueKind == JsonValueKind.Object) settings = s.GetRawText();
+                        else if (el.TryGetProperty("color", out var c)) settings = "{\"color\":\"" + c.GetString() + "\"}";
+                        if (!string.IsNullOrEmpty(id)) _presets.Add(new PresetEntry { Id = id, Name = name ?? "未命名", SettingsJson = settings });
+                    }
+                }
+            }
+            catch (Exception) { }
+        }
+
+        void PersistPresets()
+        {
+            try
+            {
+                var sb = new StringBuilder("[");
+                for (int i = 0; i < _presets.Count; i++)
+                {
+                    var p = _presets[i];
+                    if (i > 0) sb.Append(',');
+                    sb.Append("{\"id\":\"").Append(Esc(p.Id)).Append("\",\"name\":\"").Append(Esc(p.Name))
+                      .Append("\",\"settings\":").Append(p.SettingsJson).Append('}');
+                }
+                sb.Append(']');
+                Directory.CreateDirectory(Path.GetDirectoryName(_presetPath));
+                File.WriteAllText(_presetPath, sb.ToString());
+            }
+            catch (Exception) { }
+        }
+
+        // ------------------------------------------------------------ 工具
+        public static string NormalizeColor(string hex)
+        {
+            if (string.IsNullOrWhiteSpace(hex)) return null;
+            hex = hex.Trim();
+            if (hex.StartsWith("#")) hex = hex.Substring(1);
+            if (hex.Length != 6) return null;
+            foreach (char ch in hex)
+                if (!Uri.IsHexDigit(ch)) return null;
+            return "#" + hex.ToLowerInvariant();
+        }
+
+        static byte[] ParseRgb(string hex)
+        {
+            hex = (hex ?? "#ffffff").TrimStart('#');
+            if (hex.Length != 6) return new byte[] { 255, 255, 255 };
+            return new byte[]
+            {
+                byte.Parse(hex.Substring(0, 2), NumberStyles.HexNumber),
+                byte.Parse(hex.Substring(2, 2), NumberStyles.HexNumber),
+                byte.Parse(hex.Substring(4, 2), NumberStyles.HexNumber)
+            };
+        }
+
+        static byte[] Scale(byte[] c, double k)
+        {
+            k = Math.Max(0, Math.Min(1, k));
+            return new byte[]
+            {
+                (byte)Math.Round(c[0] * k), (byte)Math.Round(c[1] * k), (byte)Math.Round(c[2] * k)
+            };
+        }
+
+        static byte[] Hsv(double h)
+        {
+            h = ((h % 1) + 1) % 1;
+            int i = (int)(h * 6);
+            double f = h * 6 - i;
+            double q = 1 - f, t = f;
+            switch (i % 6)
+            {
+                case 0: return new byte[] { 255, (byte)(255 * t), 0 };
+                case 1: return new byte[] { (byte)(255 * q), 255, 0 };
+                case 2: return new byte[] { 0, 255, (byte)(255 * t) };
+                case 3: return new byte[] { 0, (byte)(255 * q), 255 };
+                case 4: return new byte[] { (byte)(255 * t), 0, 255 };
+                default: return new byte[] { 255, 0, (byte)(255 * q) };
+            }
+        }
+
+        static string Esc(string s)
+        {
+            if (s == null) return "";
+            return s.Replace("\\", "\\\\").Replace("\"", "\\\"");
+        }
+
+        public void Shutdown() { _stop = true; }
+    }
+}

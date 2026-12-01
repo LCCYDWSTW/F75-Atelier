@@ -1,4 +1,4 @@
-// F75.Tray — R3/R4 主程序：托盘浮窗 + 本地 API + 主机端临时灯效
+// F75.Tray — R5.1 主程序：网页与托盘共用 UiAdapter，唯一 HID 核心
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -7,14 +7,95 @@ using System.IO;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using F75.Atelier.Presentation;
 using F75.Core;
-using F75.Core.Protocol;
 
 namespace F75.Tray
 {
+    static class FlyoutCapture
+    {
+        public static void Save(Control form, string path)
+        {
+            var bmp = new Bitmap(form.Width, form.Height);
+            using (var g = Graphics.FromImage(bmp))
+            {
+                g.Clear(form.BackColor);
+                Render(form, g);
+            }
+            bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+            bmp.Dispose();
+        }
+
+        static Point Absolute(Control c)
+        {
+            int x = c.Left, y = c.Top;
+            var p = c.Parent;
+            while (p != null && !(p is Form)) { x += p.Left; y += p.Top; p = p.Parent; }
+            return new Point(x, y);
+        }
+
+        public static void Dump(Control parent, string path)
+        {
+            var sb = new System.Text.StringBuilder();
+            Walk(parent, 0, sb);
+            File.WriteAllText(path, sb.ToString());
+        }
+        static void Walk(Control c, int depth, System.Text.StringBuilder sb)
+        {
+            sb.Append(new string(' ', depth * 2)).Append(c.GetType().Name)
+              .Append(" vis=").Append(c.Visible)
+              .Append(" bounds=").Append(c.Bounds)
+              .Append(" text=").Append(c.Text).Append('\n');
+            foreach (Control ch in c.Controls) Walk(ch, depth + 1, sb);
+        }
+
+        static void Render(Control parent, Graphics g)
+        {
+            foreach (Control c in parent.Controls)
+            {
+                if (!c.Visible || c.Width <= 0 || c.Height <= 0) continue;
+                var pos = Absolute(c);
+                using (var cb = new Bitmap(c.Width, c.Height))
+                {
+                    bool drawn = false;
+                    string tn = c.GetType().Name;
+                    if (tn == "SwitchButton" || tn == "SwatchButton" || tn == "SoftSlider")
+                    {
+                        try
+                        {
+                            using (var cg = Graphics.FromImage(cb))
+                            {
+                                cg.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                                var pe = new PaintEventArgs(cg, new Rectangle(0, 0, c.Width, c.Height));
+                                var mi = c.GetType().GetMethod("OnPaint", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                                mi.Invoke(c, new object[] { pe });
+                                drawn = true;
+                            }
+                        }
+                        catch (Exception) { }
+                    }
+                    if (!drawn)
+                    {
+                        try { c.DrawToBitmap(cb, new Rectangle(0, 0, c.Width, c.Height)); } catch (Exception) { }
+                    }
+                    g.DrawImageUnscaled(cb, pos);
+                }
+                if (c.HasChildren) Render(c, g);
+            }
+        }
+    }
+
+    static class Win32Print
+    {
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+    }
+
     static class Program
     {
         static NotifyIcon _icon;
@@ -25,18 +106,18 @@ namespace F75.Tray
         static F75Device _device;
         static DirectEngine _engine;
         static DeviceGate _gate;
-        static FlyoutForm _flyout;
-        static PreviewSession _preview;
+        static F75QuickFlyout _flyout;
+        static UiAdapter _adapter;
         static readonly object _sync = new object();
-        static readonly StateSnapshot _cache = new StateSnapshot();
         static readonly object _cacheLock = new object();
-        static volatile bool _receiverPresent;
-        static volatile bool _keyboardOnline;
+        static string _cachedLink = "none";
+        static bool _cachedOnline;
+        static string _cachedError = "";
+        static DateTime _cachedAt = DateTime.MinValue;
         static string _presetPath;
         static bool _running = true;
         static long _lastRateTick;
         static int _rateCount;
-        static bool _autoStart;
 
         [STAThread]
         static void Main()
@@ -49,35 +130,34 @@ namespace F75.Tray
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 
-            _token = Token(32);          // 128 bit
+            _token = Token(32);
             _port = StartWeb();
-            _presetPath = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "F75Atelier", "presets.json");
+            string appData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "F75Atelier");
+            _presetPath = Path.Combine(appData, "presets.json");
+            _web = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wwwroot");
+            _adapter = new UiAdapter(_presetPath);
+            _adapter.OpenWebRequested += () => OpenPanel();
 
-            _preview = new PreviewSession();
             BuildIcon();
             Connect();
-            // 离屏截图：--shot-flyout <path>，把浮窗画到位图，不需要可见桌面
+
+            // 离屏截图（交付文档用）
             var argv = Environment.GetCommandLineArgs();
             int shotIdx = Array.IndexOf(argv, "--shot-flyout");
-            if (shotIdx > 0 && shotIdx + 1 < argv.Length)
+            if (shotIdx > 0 && shotIdx + 1 < argv.Length && _flyout != null)
             {
                 string outPath = argv[shotIdx + 1];
                 _flyout.StartPosition = FormStartPosition.Manual;
-                _flyout.Location = new Point(-4000, -4000);
-                _flyout.UpdateState(true, "USB 有线", 6, 2, true, "");
-                var timer = new System.Windows.Forms.Timer { Interval = 700 };
+                var wa0 = Screen.PrimaryScreen.WorkingArea;
+                _flyout.Location = new Point(wa0.Left + (wa0.Width - _flyout.Width) / 2, wa0.Top + 80);
+                var timer = new System.Windows.Forms.Timer { Interval = 900 };
                 timer.Tick += (s, e) =>
                 {
                     timer.Stop();
                     try
                     {
-                        using (var bmp = new Bitmap(_flyout.Width, _flyout.Height))
-                        {
-                            _flyout.DrawToBitmap(bmp, new Rectangle(0, 0, _flyout.Width, _flyout.Height));
-                            bmp.Save(outPath, System.Drawing.Imaging.ImageFormat.Png);
-                        }
+                        FlyoutCapture.Save(_flyout, outPath);
+                        try { FlyoutCapture.Dump(_flyout, outPath + ".tree.txt"); } catch (Exception) { }
                     }
                     catch (Exception ex) { File.AppendAllText(outPath + ".err", ex.ToString()); }
                     Application.Exit();
@@ -87,29 +167,69 @@ namespace F75.Tray
                 Application.Run();
                 return;
             }
-            bool demo = Array.IndexOf(Environment.GetCommandLineArgs(), "--flyout-demo") >= 0;
-            if (demo)
+
+            // 便于验收：--capture-flyout <path> 弹出浮窗后从屏幕截取并退出
+            int capIdx = Array.IndexOf(argv, "--capture-flyout");
+            if (capIdx > 0 && capIdx + 1 < argv.Length && _flyout != null)
             {
-                var t0 = new Thread(() =>
+                string capPath = argv[capIdx + 1];
+                var tcap = new Thread(() =>
                 {
-                    Thread.Sleep(2500);
+                    Thread.Sleep(1200);
                     try
                     {
                         _flyout.Invoke(new Action(() =>
                         {
-                            _flyout.StartPosition = FormStartPosition.Manual;
                             var wa = Screen.PrimaryScreen.WorkingArea;
-                            _flyout.Location = new Point(wa.Left + (wa.Width - _flyout.Width) / 2,
-                                                        wa.Top + (wa.Height - _flyout.Height) / 2);
+                            _flyout.Location = new Point(wa.Left + (wa.Width - _flyout.Width) / 2, wa.Top + 100);
+                            _flyout.TopMost = true;
                             _flyout.Show();
-                            _flyout.BringToFront();
+                            _flyout.Activate();
+                            _flyout.Refresh();
+                        }));
+                        Thread.Sleep(900);
+                        _flyout.Invoke(new Action(() =>
+                        {
+                            var b = _flyout.Bounds;
+                            using (var bmp = new Bitmap(b.Width, b.Height))
+                            {
+                                using (var g = Graphics.FromImage(bmp))
+                                    g.CopyFromScreen(b.Location, Point.Empty, b.Size);
+                                bmp.Save(capPath, System.Drawing.Imaging.ImageFormat.Png);
+                            }
+                            Application.Exit();
+                        }));
+                    }
+                    catch (Exception ex) { File.AppendAllText(capPath + ".err", ex.ToString()); Application.Exit(); }
+                });
+                tcap.IsBackground = true;
+                tcap.Start();
+                Application.Run();
+                return;
+            }
+
+            // 便于验收：--show-flyout 直接弹出浮窗供截图/体验
+            if (Array.IndexOf(argv, "--show-flyout") >= 0 && _flyout != null)
+            {
+                var tshow = new Thread(() =>
+                {
+                    Thread.Sleep(1500);
+                    try
+                    {
+                        _flyout.Invoke(new Action(() =>
+                        {
+                            var wa = Screen.PrimaryScreen.WorkingArea;
+                            _flyout.Location = new Point(wa.Left + (wa.Width - _flyout.Width) / 2, wa.Top + 120);
+                            _flyout.Show();
+                            _flyout.Activate();
                         }));
                     }
                     catch (Exception) { }
                 });
-                t0.IsBackground = true;
-                t0.Start();
+                tshow.IsBackground = true;
+                tshow.Start();
             }
+
             var poll = new Thread(PollLoop) { IsBackground = true };
             poll.Start();
             Application.ApplicationExit += (s, e) => Cleanup();
@@ -128,12 +248,12 @@ namespace F75.Tray
         static void BuildIcon()
         {
             var menu = new ContextMenuStrip();
-            var open = menu.Items.Add("打开完整控制面板", null, (s, e) => OpenPanel());
+            menu.Items.Add("打开完整控制面板", null, (s, e) => OpenPanel());
             menu.Items.Add(new ToolStripSeparator());
-            var reconnect = menu.Items.Add("重新连接键盘", null, (s, e) => Connect());
-            var off = menu.Items.Add("关闭灯光预览", null, (s, e) => { PreviewOff(); });
+            menu.Items.Add("重新连接键盘", null, (s, e) => Connect());
+            menu.Items.Add("恢复键盘自身灯效", null, (s, e) => { _adapter.Release(); });
             menu.Items.Add(new ToolStripSeparator());
-            var settings = menu.Items.Add("设置…", null, (s, e) => ShowSettings());
+            menu.Items.Add("设置…", null, (s, e) => ShowSettings());
             var auto = new ToolStripMenuItem("开机自动启动") { CheckOnClick = true, Checked = AutoStartEnabled() };
             auto.CheckedChanged += (s, e) => SetAutoStart(auto.Checked);
             menu.Items.Add(auto);
@@ -147,48 +267,13 @@ namespace F75.Tray
                 Visible = true,
                 ContextMenuStrip = menu
             };
-            _icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ToggleFlyout(); };
-
-            _flyout = new FlyoutForm();
-            _flyout.PowerToggled += on => { lock (_sync) if (_preview != null) { _preview.Master = on; _preview.Apply(); } };
-            _flyout.ColorPicked += hex => { lock (_sync) if (_preview != null) _preview.SetSolid(hex); };
-            _flyout.BrightnessChanged += v => { lock (_sync) if (_preview != null) { _preview.Brightness = v; _preview.Apply(); } };
-            _flyout.SpeedChanged += v => { lock (_sync) if (_preview != null) { _preview.Speed = v; _preview.Apply(); } };
-            _flyout.ModeChanged += mode => { lock (_sync) if (_preview != null) { _preview.Mode = mode; _preview.Master = true; _preview.Apply(); } };
-            _flyout.PresetApplied += () => { lock (_sync) if (_preview != null) _preview.Apply(); };
-            _flyout.OpenPanelRequested += () => { _flyout.Hide(); OpenPanel(); };
-        }
-
-        static string MapPreset(string name)
-        {
-            switch (name)
+            _icon.MouseClick += (s, e) =>
             {
-                case "常亮": return "solid";
-                case "呼吸": return "breathe";
-                case "彩虹": return "rainbow";
-                case "星光": return "stars";
-                case "波浪": return "wave";
-                case "关闭": return "off";
-                default: return "solid";
-            }
-        }
+                if (e.Button != MouseButtons.Left || _flyout == null) return;
+                _flyout.ShowAt(Cursor.Position);
+            };
 
-        static void ToggleFlyout()
-        {
-            if (_flyout.Visible) { _flyout.Hide(); return; }
-            string link = ""; int br = -1, sp = -1; bool master = true; string note = "";
-            lock (_sync)
-            {
-                if (_preview != null) { br = _preview.Brightness; sp = _preview.Speed; master = _preview.Master; }
-            }
-            lock (_cacheLock)
-            {
-                link = _cache.Link;
-                if (!_cache.Connected) note = "未连接";
-                else if (_cache.Error != "") note = _cache.Error;
-            }
-            _flyout.UpdateState(_cache.Connected, link, br, sp, master, note);
-            _flyout.ShowNearCursor();
+            _flyout = new F75QuickFlyout(_adapter);
         }
 
         static void Connect()
@@ -204,92 +289,80 @@ namespace F75.Tray
                     _gate = new DeviceGate();
                     if (!_gate.Acquire(800))
                     {
-                        SetCache(new StateSnapshot { Connected = false, Error = "另一个进程正在控制键盘" });
+                        _cachedError = "另一个进程正在控制键盘";
+                        _adapter.Detach();
                         return;
                     }
                     _device = F75Device.Connect();
-                    _receiverPresent = _device.Kind == LinkKind.Dongle;
-                    _keyboardOnline = _device.Kind == LinkKind.Wired;
-                    if (_device.Kind == LinkKind.Wired)
-                    {
-                        _engine = _device.NewDirect();   // 不立即启动：等首次预览再推，避免开机把键盘压黑
-                    }
-                    if (_preview != null) _preview.Attach(_device, _engine, _sync);
-                    _icon.Text = "F75 Atelier · " + _device.Transport.Kind;
+                    if (_device.Kind == F75.Core.LinkKind.Wired) _engine = _device.NewDirect();
+                    _adapter.Attach(_device, _engine, _sync);
+                    _cachedError = "";
                 }
                 catch (Exception ex)
                 {
-                    SetCache(new StateSnapshot { Connected = false, Error = ex.Message });
-                    _icon.Text = "F75 Atelier · 未连接";
+                    _cachedError = ex.Message;
+                    _adapter.Detach();
                 }
+                lock (_cacheLock)
+                {
+                    _cachedLink = _device == null ? "none" : (_device.Kind == F75.Core.LinkKind.Wired ? "wired" : "dongle");
+                    _cachedOnline = _device != null && _device.Kind == F75.Core.LinkKind.Wired;
+                    _cachedAt = DateTime.UtcNow;
+                }
+                _icon.Text = "F75 Atelier · " + (_cachedOnline ? "USB 有线" : "未连接");
             }
         }
 
         static void PollLoop()
         {
-            int failStreak = 0;
+            int fail = 0;
             while (_running)
             {
                 try
                 {
-                    StateSnapshot snap;
-                    lock (_sync)
+                    bool present;
+                    lock (_sync) present = _device != null;
+                    if (present)
                     {
-                        if (_device == null) snap = new StateSnapshot { Connected = false, Error = _cache.Error };
-                        else snap = _device.Snapshot();
+                        bool online;
+                        string err = "";
+                        lock (_sync) online = _device.Kind == F75.Core.LinkKind.Wired;
+                        if (!online)
+                        {
+                            // 2.4G：只查询，不发送任何控制
+                            try { err = _device.Snapshot().Error; } catch (Exception ex) { err = ex.Message; }
+                        }
+                        lock (_cacheLock)
+                        {
+                            _cachedOnline = online;
+                            _cachedError = online ? "" : (string.IsNullOrEmpty(err) ? "2.4G 通道未通过验证，控制已禁用" : err);
+                            _cachedAt = DateTime.UtcNow;
+                        }
+                        fail = 0;
+                        Thread.Sleep(3000);
                     }
-                    if (snap.Connected && snap.Error == "")
+                    else
                     {
-                        _keyboardOnline = true;
-                        failStreak = 0;
-                    }
-                    else if (snap.Connected)
-                    {
-                        _keyboardOnline = false;
-                        failStreak++;
-                    }
-                    SetCache(snap);
-                    // 无线休眠时降低重连频率：连续失败后指数退避（最多 30 秒）
-                    if (!snap.Connected || (snap.Connected && !string.IsNullOrEmpty(snap.Error)))
-                    {
-                        int wait = Math.Min(30, 3 * Math.Max(1, failStreak));
-                        if (failStreak == 0) wait = 5;
-                        Thread.Sleep(wait * 1000);
-                        if (!snap.Connected) Connect();
-                        continue;
+                        fail++;
+                        Thread.Sleep(Math.Min(30, 5 * fail) * 1000);
+                        Connect();
                     }
                 }
-                catch (Exception) { }
-                Thread.Sleep(3000);
+                catch (Exception) { Thread.Sleep(3000); }
             }
         }
 
-        static void SetCache(StateSnapshot s)
+        static void ShowSettings()
         {
-            lock (_cacheLock)
-            {
-                _cache.Connected = s.Connected;
-                _cache.Link = s.Link;
-                _cache.Mode = s.Mode;
-                _cache.ModeName = s.ModeName;
-                _cache.Brightness = s.Brightness;
-                _cache.Speed = s.Speed;
-                _cache.Knob = s.Knob;
-                _cache.Sleep = s.Sleep;
-                _cache.Error = s.Error;
-                _cache.TakenAt = s.TakenAt == DateTime.MinValue ? DateTime.UtcNow : s.TakenAt;
-            }
+            MessageBox.Show(
+                "F75 Atelier\n\n" +
+                "· 开机自启：" + (AutoStartEnabled() ? "已开启" : "已关闭（默认关闭）") + "\n" +
+                "· 本地服务：仅 127.0.0.1，随机端口 + 256 bit 令牌\n" +
+                "· 网页与托盘共用同一个控制核心\n" +
+                "· 不写板载配置；恢复键盘自身灯效用右键菜单",
+                "设置", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
-        static void PreviewOff()
-        {
-            lock (_sync)
-            {
-                if (_preview != null) { _preview.Master = false; _preview.Push(); }
-            }
-        }
-
-        // ------------------------------------------------------------ 设置
         static bool AutoStartEnabled()
         {
             try
@@ -309,20 +382,8 @@ namespace F75.Tray
                     if (on) k.SetValue("F75Atelier", Application.ExecutablePath);
                     else k.DeleteValue("F75Atelier", false);
                 }
-                _autoStart = on;
             }
             catch (Exception) { }
-        }
-
-        static void ShowSettings()
-        {
-            MessageBox.Show(
-                "F75 Atelier 设置\n\n" +
-                "· 开机自启：" + (AutoStartEnabled() ? "已开启" : "已关闭（默认关闭）") + "\n" +
-                "· 本地服务：仅监听 127.0.0.1，随机端口 + 一次性令牌\n" +
-                "· 持久化写入：本版本不开放（预览为临时画面）\n" +
-                "· 无线通道：未通过验证，界面已标注能力边界",
-                "设置", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         // ------------------------------------------------------------ HTTP
@@ -337,7 +398,6 @@ namespace F75.Tray
                 {
                     l.Start();
                     _listener = l;
-                    _web = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wwwroot");
                     var t = new Thread(Loop) { IsBackground = true };
                     t.Start();
                     try
@@ -385,88 +445,160 @@ namespace F75.Tray
             if (host != "127.0.0.1:" + _port && host != "localhost:" + _port) { Fail(res, 403, "bad host"); return; }
             string origin = req.Headers["Origin"];
             if (!string.IsNullOrEmpty(origin) && origin != "http://127.0.0.1:" + _port) { Fail(res, 403, "bad origin"); return; }
+            res.Headers["Referrer-Policy"] = "no-referrer";
+            res.Headers["X-Content-Type-Options"] = "nosniff";
 
             string path = req.Url.AbsolutePath;
-            if (path == "/" || path == "/index.html")
+            if (path == "/" || path == "/index.html") { ServeFile(res, "index.html", "text/html; charset=utf-8", true); return; }
+            if (path == "/app.js") { ServeFile(res, "app.js", "application/javascript; charset=utf-8", false); return; }
+            if (path == "/layout.js") { ServeFile(res, "layout.js", "application/javascript; charset=utf-8", false); return; }
+            if (path == "/diagnostics" || path == "/diagnostics.html")
             {
-                string file = Path.Combine(_web, "index.html");
-                if (!File.Exists(file)) { Fail(res, 500, "missing ui"); return; }
-                Write(res, File.ReadAllText(file).Replace("__TOKEN__", _token), "text/html; charset=utf-8");
+                if (req.QueryString["t"] != _token) { Fail(res, 403, "bad token"); return; }
+                ServeFile(res, "diagnostics.html", "text/html; charset=utf-8", true);
                 return;
             }
             if (path == "/api/health") { Write(res, "{\"ok\":true}", "application/json"); return; }
             if (req.QueryString["t"] != _token) { Fail(res, 403, "bad token"); return; }
 
-            if (path == "/api/state") { Write(res, StateJson(), "application/json; charset=utf-8"); return; }
-            if (path == "/api/diag") { Write(res, DiagJson(), "application/json; charset=utf-8"); return; }
-            if (path == "/api/presets")
+            if (path == "/api/ui/v1/state") { Write(res, OkState(), "application/json; charset=utf-8"); return; }
+            if (path == "/api/ui/v1/command")
             {
-                if (req.HttpMethod == "GET") { Write(res, ReadPresets(), "application/json; charset=utf-8"); return; }
-                if (req.HttpMethod == "POST")
-                {
-                    if (req.ContentType == null || !req.ContentType.StartsWith("application/json")) { Fail(res, 415, "json only"); return; }
-                    if (!RateOk(10)) { Fail(res, 429, "too many"); return; }
-                    string body = ReadBody(req, 64 * 1024);
-                    if (body == null) { Fail(res, 413, "too large"); return; }
-                    try { System.Text.Json.JsonDocument.Parse(body); } catch (Exception) { Fail(res, 400, "bad json"); return; }
-                    WritePresets(body);
-                    Write(res, "{\"ok\":true}", "application/json");
-                    return;
-                }
+                if (req.HttpMethod != "POST") { Fail(res, 405, "POST only"); return; }
+                if (!RateOk(80)) { Fail(res, 429, "too many"); return; }
+                HandleCommand(req, res);
+                return;
             }
-            if (path == "/api/light" && req.HttpMethod == "POST") { HandleLight(req, res); return; }
-            if (path == "/api/off" && req.HttpMethod == "POST") { PreviewOff(); Write(res, "{\"ok\":true}", "application/json"); return; }
+            // 兼容旧诊断页端点（只读为主）
+            if (path == "/api/state") { Write(res, LegacyState(), "application/json; charset=utf-8"); return; }
+            if (path == "/api/diag") { Write(res, LegacyDiag(), "application/json; charset=utf-8"); return; }
+            if (path == "/api/light" && req.HttpMethod == "POST") { HandleLegacyLight(req, res); return; }
             Fail(res, 404, "not found");
         }
 
-        static void HandleLight(HttpListenerRequest req, HttpListenerResponse res)
+        static void HandleCommand(HttpListenerRequest req, HttpListenerResponse res)
         {
-            if (!RateOk(60)) { Fail(res, 429, "too many"); return; }
-            if (req.ContentType == null || !req.ContentType.StartsWith("application/json")) { Fail(res, 415, "json only"); return; }
+            if (req.ContentType == null || !req.ContentType.StartsWith("application/json")) { FailJson(res, "Content-Type 必须是 application/json"); return; }
+            string body = ReadBody(req, 64 * 1024);
+            if (body == null) { FailJson(res, "请求过大"); return; }
+            try
+            {
+                var root = JsonNode.Parse(body) as JsonObject;
+                if (root == null) { FailJson(res, "命令必须是 JSON 对象"); return; }
+                foreach (var kv in root)
+                    if (kv.Key != "kind" && kv.Key != "patch" && kv.Key != "id" && kv.Key != "name" && kv.Key != "settings")
+                    { FailJson(res, "未知字段：" + kv.Key); return; }
+                string kind = root["kind"]?.GetValue<string>();
+                if (string.IsNullOrEmpty(kind)) { FailJson(res, "缺少 kind"); return; }
+
+                UiAdapter.Result r;
+                switch (kind)
+                {
+                    case "patch":
+                    {
+                        var patch = root["patch"] as JsonObject;
+                        if (patch == null) { FailJson(res, "patch 必须是对象"); return; }
+                        foreach (var kv in patch)
+                            if (Array.IndexOf(new[] { "on", "brightness", "speed", "effect", "color", "perKey", "clearPerKey" }, kv.Key) < 0)
+                            { FailJson(res, "未知 patch 字段：" + kv.Key); return; }
+                        r = _adapter.Patch(patch);
+                        break;
+                    }
+                    case "release": r = _adapter.Release(); break;
+                    case "save":
+                    {
+                        string id = root["id"]?.GetValue<string>();
+                        string name = root["name"]?.GetValue<string>();
+                        var settings = root["settings"] as JsonObject;
+                        r = _adapter.SavePreset(id, name, settings ?? new JsonObject());
+                        break;
+                    }
+                    case "delete": r = _adapter.DeletePreset(root["id"]?.GetValue<string>()); break;
+                    default: FailJson(res, "未知 kind：" + kind); return;
+                }
+                if (!r.Ok) { FailJson(res, r.Error); return; }
+                Write(res, OkState(), "application/json; charset=utf-8");
+            }
+            catch (Exception ex) { FailJson(res, "命令解析失败：" + ex.Message); }
+        }
+
+        static string OkState()
+        {
+            return "{\"ok\":true,\"state\":" + _adapter.StateJson() + "}";
+        }
+
+        static string LegacyState()
+        {
+            bool online; string link; string err;
+            lock (_cacheLock) { online = _cachedOnline; link = _cachedLink; err = _cachedError; }
+            var sb = new StringBuilder();
+            sb.Append("{\"connected\":").Append(online ? "true" : "false");
+            sb.Append(",\"link\":\"").Append(link == "wired" ? "USB 有线" : (link == "dongle" ? "2.4G 接收器" : "")).Append("\"");
+            sb.Append(",\"receiverPresent\":").Append(link == "dongle" ? "true" : "false");
+            sb.Append(",\"keyboardOnline\":").Append(online ? "true" : "false");
+            sb.Append(",\"batteryVerified\":false,\"stripVerified\":false");
+            sb.Append(",\"framesPushed\":").Append(_adapter.FramesPushed);
+            sb.Append(",\"pushError\":\"").Append(err).Append("\"}");
+            return sb.ToString();
+        }
+
+        static string LegacyDiag()
+        {
+            var sb = new StringBuilder();
+            sb.Append("{\"gate\":").Append(_gate == null ? "false" : "true");
+            lock (_cacheLock)
+            {
+                sb.Append(",\"device\":\"").Append(_cachedLink).Append("\"");
+                sb.Append(",\"online\":").Append(_cachedOnline ? "true" : "false");
+                sb.Append(",\"error\":\"").Append(_cachedError).Append("\"");
+            }
+            sb.Append(",\"framesPushed\":").Append(_adapter.FramesPushed);
+            sb.Append(",\"engineRunning\":").Append(_adapter.EngineRunning ? "true" : "false");
+            sb.Append(",\"engineFrames\":").Append(_adapter.EngineFrames);
+            sb.Append(",\"state\":").Append(_adapter.StateJson());
+            sb.Append('}');
+            return sb.ToString();
+        }
+
+        static void HandleLegacyLight(HttpListenerRequest req, HttpListenerResponse res)
+        {
             string body = ReadBody(req, 256 * 1024);
             if (body == null) { Fail(res, 413, "too large"); return; }
             try
             {
-                using (var doc = System.Text.Json.JsonDocument.Parse(body))
+                var root = JsonNode.Parse(body) as JsonObject;
+                if (root == null) { Fail(res, 400, "bad json"); return; }
+                string kind = root["kind"]?.GetValue<string>();
+                var patch = new JsonObject();
+                if (kind == "solid")
                 {
-                    var root = doc.RootElement;
-                    string kind = root.TryGetProperty("kind", out var k) ? k.GetString() : "solid";
-                    string color = root.TryGetProperty("color", out var c) ? c.GetString() : "#ffffff";
-                    int index = root.TryGetProperty("led", out var l) && l.TryGetInt32(out int li) ? li : -1;
-                    string hex = root.TryGetProperty("hex", out var h) ? h.GetString() : null;
-                    lock (_sync)
-                    {
-                        if (_preview == null) { Fail(res, 500, "no preview"); return; }
-                        switch (kind)
-                        {
-                            case "off": _preview.Master = false; _preview.Mode = "off"; _preview.Apply(); break;
-                            case "solid": _preview.SetSolid(color); break;
-                            case "led": _preview.SetSingle(index, color); break;
-                            case "frame": _preview.SetFrameHex(hex); break;
-                            case "mode":
-                                _preview.Mode = root.TryGetProperty("mode", out var m) ? m.GetString() : "solid";
-                                _preview.Master = !string.Equals(_preview.Mode, "off", StringComparison.OrdinalIgnoreCase);
-                                if (root.TryGetProperty("color", out var mc)) _preview.Color = mc.GetString();
-                                _preview.Apply();
-                                break;
-                            case "params":
-                                if (root.TryGetProperty("brightness", out var b) && b.TryGetInt32(out int bv)) _preview.Brightness = Math.Max(0, Math.Min(9, bv));
-                                if (root.TryGetProperty("speed", out var s) && s.TryGetInt32(out int sv)) _preview.Speed = Math.Max(0, Math.Min(4, sv));
-                                _preview.Apply();
-                                break;
-                            default: _preview.Push(); break;
-                        }
-                    }
+                    patch["on"] = true; patch["effect"] = "solid";
+                    patch["color"] = root["color"]?.GetValue<string>();
+                    patch["clearPerKey"] = true;
                 }
-                string pushErr;
-                lock (_sync) pushErr = _preview == null ? "no preview" : _preview.LastError;
-                Write(res, "{\"ok\":" + (string.IsNullOrEmpty(pushErr) ? "true" : "false") +
-                    ",\"frames\":" + (_preview == null ? 0 : _preview.FramesPushed) +
-                    ",\"link\":\"" + Esc(_device == null ? "" : _device.Transport.Kind) + "\"" +
-                    (string.IsNullOrEmpty(pushErr) ? "" : ",\"error\":\"" + Esc(pushErr) + "\"") + "}",
-                    "application/json; charset=utf-8");
+                else if (kind == "off") { patch["on"] = false; }
+                else if (kind == "led")
+                {
+                    int led = root["led"]?.GetValue<int>() ?? -1;
+                    var pk = new JsonObject();
+                    pk[led.ToString()] = root["color"]?.GetValue<string>();
+                    patch["on"] = true; patch["effect"] = "solid"; patch["clearPerKey"] = true; patch["perKey"] = pk;
+                }
+                else if (kind == "mode")
+                {
+                    patch["on"] = true; patch["effect"] = root["mode"]?.GetValue<string>();
+                    if (root["color"] != null) patch["color"] = root["color"].GetValue<string>();
+                }
+                else if (kind == "params")
+                {
+                    if (root["brightness"] != null) patch["brightness"] = root["brightness"].GetValue<int>();
+                    if (root["speed"] != null) patch["speed"] = root["speed"].GetValue<int>();
+                }
+                var r = _adapter.Patch(patch);
+                if (!r.Ok) { FailJson(res, r.Error); return; }
+                Write(res, "{\"ok\":true,\"frames\":" + _adapter.FramesPushed + "}", "application/json");
             }
-            catch (Exception ex) { Fail(res, 400, "bad json: " + ex.Message); }
+            catch (Exception ex) { FailJson(res, "bad json: " + ex.Message); }
         }
 
         static string ReadBody(HttpListenerRequest req, int max)
@@ -482,92 +614,18 @@ namespace F75.Tray
             catch (Exception) { return null; }
         }
 
-        static string StateJson()
+        static void ServeFile(HttpListenerResponse res, string name, string type, bool injectToken)
         {
-            string link; string err; string modeName; int mode = -1, br = -1, sp = -1;
-            DateTime taken;
-            lock (_cacheLock)
+            try
             {
-                link = _cache.Link; err = _cache.Error; modeName = _cache.ModeName;
-                mode = _cache.Mode; br = _cache.Brightness; sp = _cache.Speed; taken = _cache.TakenAt;
+                string file = Path.Combine(_web, name);
+                if (!File.Exists(file)) { Fail(res, 404, "missing " + name); return; }
+                string body = File.ReadAllText(file);
+                if (injectToken) body = body.Replace("__TOKEN__", _token);
+                res.Headers["Cache-Control"] = "no-store";
+                Write(res, body, type);
             }
-            string previewMode = "off"; bool master = false; int pbr = 6, psp = 2;
-            lock (_sync)
-            {
-                if (_preview != null) { previewMode = _preview.Mode; master = _preview.Master; pbr = _preview.Brightness; psp = _preview.Speed; }
-            }
-            var sb = new StringBuilder();
-            sb.Append("{\"connected\":").Append(_cache.Connected ? "true" : "false");
-            sb.Append(",\"link\":\"").Append(Esc(link)).Append("\"");
-            sb.Append(",\"receiverPresent\":").Append(_receiverPresent ? "true" : "false");
-            sb.Append(",\"keyboardOnline\":").Append(_keyboardOnline ? "true" : "false");
-            sb.Append(",\"batteryVerified\":false");
-            sb.Append(",\"stripVerified\":false");
-            sb.Append(",\"stale\":").Append((DateTime.UtcNow - taken).TotalSeconds > 6 ? "true" : "false");
-            if (mode >= 0) sb.Append(",\"mode\":").Append(mode);
-            if (!string.IsNullOrEmpty(modeName)) sb.Append(",\"modeName\":\"").Append(Esc(modeName)).Append("\"");
-            if (br >= 0) sb.Append(",\"brightness\":").Append(br);
-            if (sp >= 0) sb.Append(",\"speed\":").Append(sp);
-            sb.Append(",\"preview\":{\"mode\":\"").Append(Esc(previewMode)).Append("\",\"master\":").Append(master ? "true" : "false");
-            sb.Append(",\"brightness\":").Append(pbr).Append(",\"speed\":").Append(psp).Append("}");
-            lock (_sync)
-            {
-                if (_preview != null)
-                {
-                    sb.Append(",\"attached\":").Append(_preview.Attached ? "true" : "false");
-                    sb.Append(",\"framesPushed\":").Append(_preview.FramesPushed);
-                    sb.Append(",\"framesFailed\":").Append(_preview.FramesFailed);
-                    if (!string.IsNullOrEmpty(_preview.LastError)) sb.Append(",\"pushError\":\"").Append(Esc(_preview.LastError)).Append("\"");
-                }
-            }
-            if (!string.IsNullOrEmpty(err)) sb.Append(",\"error\":\"").Append(Esc(err)).Append("\"");
-            sb.Append("}");
-            return sb.ToString();
-        }
-
-        static string DiagJson()
-        {
-            var sb = new StringBuilder();
-            sb.Append("{\"gate\":").Append(_gate == null ? "false" : "true");
-            lock (_sync)
-            {
-                sb.Append(",\"device\":\"").Append(Esc(_device == null ? "" : _device.Transport.Kind)).Append("\"");
-                sb.Append(",\"engine\":").Append(_engine == null ? "null" : _engine.FramesSent.ToString());
-                sb.Append(",\"previewAttached\":").Append(_preview != null && _preview.Attached ? "true" : "false");
-                sb.Append(",\"framesPushed\":").Append(_preview == null ? 0 : _preview.FramesPushed);
-                sb.Append(",\"framesFailed\":").Append(_preview == null ? 0 : _preview.FramesFailed);
-                sb.Append(",\"lastSendKind\":\"").Append(Esc(_preview == null ? "" : _preview.LastSendKind)).Append("\"");
-                sb.Append(",\"lastError\":\"").Append(Esc(_preview == null ? "" : _preview.LastError)).Append("\"");
-                sb.Append(",\"mode\":\"").Append(Esc(_preview == null ? "" : _preview.Mode)).Append("\"");
-                sb.Append(",\"color\":\"").Append(Esc(_preview == null ? "" : _preview.Color)).Append("\"");
-                sb.Append(",\"brightness\":").Append(_preview == null ? -1 : _preview.Brightness);
-                sb.Append(",\"speed\":").Append(_preview == null ? -1 : _preview.Speed);
-            }
-            lock (_cacheLock)
-            {
-                sb.Append(",\"cacheConnected\":").Append(_cache.Connected ? "true" : "false");
-                sb.Append(",\"cacheLink\":\"").Append(Esc(_cache.Link)).Append("\"");
-                sb.Append(",\"cacheError\":\"").Append(Esc(_cache.Error)).Append("\"");
-            }
-            sb.Append(",\"pendingWrite\":false}");
-            return sb.ToString();
-        }
-
-        static string Esc(string s)
-        {
-            return (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"");
-        }
-
-        static string ReadPresets()
-        {
-            try { if (File.Exists(_presetPath)) return File.ReadAllText(_presetPath); } catch (Exception) { }
-            return "[]";
-        }
-
-        static void WritePresets(string body)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(_presetPath));
-            File.WriteAllText(_presetPath, body);
+            catch (Exception ex) { Fail(res, 500, ex.Message); }
         }
 
         static void Fail(HttpListenerResponse res, int code, string msg)
@@ -576,12 +634,17 @@ namespace F75.Tray
             Write(res, msg, "text/plain; charset=utf-8");
         }
 
+        static void FailJson(HttpListenerResponse res, string msg)
+        {
+            res.StatusCode = 400;
+            Write(res, "{\"ok\":false,\"error\":\"" + (msg ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"}", "application/json; charset=utf-8");
+        }
+
         static void Write(HttpListenerResponse res, string body, string type)
         {
             var bytes = Encoding.UTF8.GetBytes(body);
             res.ContentType = type;
             res.ContentLength64 = bytes.Length;
-            res.Headers["X-Content-Type-Options"] = "nosniff";
             res.OutputStream.Write(bytes, 0, bytes.Length);
             res.OutputStream.Close();
         }
@@ -601,7 +664,8 @@ namespace F75.Tray
 
         static void Cleanup()
         {
-            try { if (_preview != null) _preview.Stop(); } catch (Exception) { }
+            try { _adapter.Release(); } catch (Exception) { }
+            try { _adapter.Shutdown(); } catch (Exception) { }
             try { lock (_sync) { if (_engine != null) _engine.Stop(); if (_device != null) _device.Dispose(); } } catch (Exception) { }
             try { if (_gate != null) _gate.Dispose(); } catch (Exception) { }
             try { if (_listener != null) _listener.Stop(); } catch (Exception) { }
