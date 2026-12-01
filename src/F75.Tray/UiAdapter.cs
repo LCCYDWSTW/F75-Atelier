@@ -14,7 +14,7 @@ using F75.Core.Protocol;
 
 namespace F75.Tray
 {
-    public sealed class UiAdapter : IQuickController
+    public sealed class UiAdapter : IQuickController, IStripQuickController
     {
         public const int Slots = 126;
 
@@ -165,6 +165,34 @@ namespace F75.Tray
             });
         }
 
+        // ---------------- IStripQuickController（托盘原生控件用，走同一命令入口）
+        public StripQuickState StripSnapshot
+        {
+            get
+            {
+                lock (_lock)
+                    return new StripQuickState(_online, StripEnabled, StripBrightness, StripColor,
+                                               StripEffect, FirmwareEffect > 0, StripError);
+            }
+        }
+
+        public System.Threading.Tasks.Task SetStripBrightnessAsync(int brightness)
+        {
+            return System.Threading.Tasks.Task.Run(() =>
+            {
+                var node = new JsonObject
+                {
+                    ["enabled"] = true,
+                    ["brightness"] = Math.Max(0, Math.Min(9, brightness))
+                };
+                var r = PatchStrip(node);
+                if (!r.Ok) throw new InvalidOperationException(r.Error);
+            });
+        }
+
+        public void OpenStripWeb() { OpenStripWebRequested?.Invoke(); }
+        public event Action OpenStripWebRequested;
+
         public void OpenWeb() { OpenWebRequested?.Invoke(); }
         public event Action OpenWebRequested;
 
@@ -313,16 +341,23 @@ namespace F75.Tray
                     }
                     if (s.TryGetPropertyValue("restoreFirmware", out var rf) && rf != null && rf.GetValue<bool>())
                     {
+                        // 主机直推是整帧覆盖：主键区仍在直推时，无法只把竖条交还固件
+                        if (_owner == "host" && _on)
+                            return Result.Fail("主键区直推中，无法单独交还竖条固件控制；请先恢复键盘自身灯效（release）");
                         StripEnabled = false;
                         _stripPerLed.Clear();
                     }
                     StripError = "";
                 }
                 catch (Exception ex) { return Result.Fail("竖条命令格式错误：" + ex.Message); }
-                _owner = "host";
+                bool pureRestore = s.ContainsKey("restoreFirmware") && StripEnabled == false && _perKey.Count == 0 && _raw.Count == 0 && _owner == "firmware";
+                if (!pureRestore)
+                {
+                    _owner = "host";
+                    RenderStatic();
+                    Push();
+                }
                 _revision++;
-                RenderStatic();
-                Push();
             }
             Raise();
             return Result.Good();
@@ -337,6 +372,8 @@ namespace F75.Tray
                     try { _engine.Stop(); } catch (Exception ex) { LastError = ex.Message; }
                 }
                 _owner = "firmware";
+                StripEnabled = false;
+                _stripPerLed.Clear();
                 _revision++;
             }
             Raise();

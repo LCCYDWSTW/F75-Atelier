@@ -136,7 +136,8 @@ namespace F75.Tray
             _presetPath = Path.Combine(appData, "presets.json");
             _web = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wwwroot");
             _adapter = new UiAdapter(_presetPath);
-            _adapter.OpenWebRequested += () => OpenPanel();
+            _adapter.OpenWebRequested += () => OpenPanel("");
+            _adapter.OpenStripWebRequested += () => OpenPanel("#strip");
 
             BuildIcon();
             Connect();
@@ -156,6 +157,7 @@ namespace F75.Tray
                     timer.Stop();
                     try
                     {
+                        _flyout.FitToContent();
                         FlyoutCapture.Save(_flyout, outPath);
                         try { FlyoutCapture.Dump(_flyout, outPath + ".tree.txt"); } catch (Exception) { }
                     }
@@ -684,10 +686,10 @@ namespace F75.Tray
             res.OutputStream.Close();
         }
 
-        static void OpenPanel()
+        static void OpenPanel(string fragment = "")
         {
             if (_port == 0) return;
-            Process.Start(new ProcessStartInfo("http://127.0.0.1:" + _port + "/?t=" + _token) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo("http://127.0.0.1:" + _port + "/?t=" + _token + fragment) { UseShellExecute = true });
         }
 
         static void Quit()
