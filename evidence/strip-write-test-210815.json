@@ -1,0 +1,17 @@
+{
+ "time": "2026-12-01T21:08:15",
+ "mode": "dongle",
+ "original_0x12": 1,
+ "target_0x12": 3,
+ "readback_0x12": 3,
+ "changed_bytes": [
+  [
+   18,
+   1,
+   3
+  ]
+ ],
+ "ok": true,
+ "backup": "<repo>\\evidence\\strip-block-backup-20261201-210814.json",
+ "note": "写入成功，等待用户确认实体竖条灯变化；暂不恢复"
+}

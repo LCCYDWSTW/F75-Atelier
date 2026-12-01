@@ -139,16 +139,22 @@ class Probe:
             return None
 
     def link_read(self, cmd, size):
-        """有线：与 f75proto.WiredLink 相同的帧格式。"""
+        """有线：与 f75proto.WiredLink 相同的帧格式（读命令带 0x80 位由调用方处理）。"""
         sel = f75proto.BLOCK_SELECTOR.get(cmd, 0)
         req = bytearray(520)
         req[0] = 6; req[1] = cmd; req[4] = sel; req[6] = size & 0xFF; req[7] = (size >> 8) & 0xFF
-        self.dev.set_feature(req)
-        time.sleep(0.15)
-        resp = bytearray(520)
-        resp[0] = 6
-        self.dev.get_feature(resp)
-        return bytes(resp[8:8 + size])
+        for _ in range(5):
+            self.dev.set_feature(req)
+            time.sleep(0.15)
+            try:
+                resp = self.dev.get_feature(520, report_id=6)
+            except OSError:
+                time.sleep(0.12)
+                continue
+            if resp and resp[0] == 6 and resp[1] == cmd:
+                return bytes(resp[8:8 + size])
+            time.sleep(0.12)
+        raise TimeoutError('有线无应答 cmd=0x%02x' % cmd)
 
     # ---------- 快照
     def snapshot(self, full=True):
