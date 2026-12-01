@@ -212,8 +212,7 @@ namespace F75.Tray
                     _keyboardOnline = _device.Kind == LinkKind.Wired;
                     if (_device.Kind == LinkKind.Wired)
                     {
-                        _engine = _device.NewDirect();
-                        _engine.Start();
+                        _engine = _device.NewDirect();   // 不立即启动：等首次预览再推，避免开机把键盘压黑
                     }
                     if (_preview != null) _preview.Attach(_device, _engine, _sync);
                     _icon.Text = "F75 Atelier · " + _device.Transport.Kind;

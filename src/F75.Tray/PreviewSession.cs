@@ -140,7 +140,15 @@ namespace F75.Tray
                 {
                     if (!Master)
                     {
-                        Send(AllBlack());
+                        // 关灯：停止直推，让键盘回到自身已保存灯效
+                        if (_device != null && _device.Kind == LinkKind.Wired && _engine != null && _engine.Running)
+                        {
+                            lock (_ioLock) { _engine.Stop(); }
+                        }
+                        else if (_device != null && _device.Kind == LinkKind.Dongle)
+                        {
+                            Send(AllBlack());
+                        }
                         continue;
                     }
                     if (IsDynamic(Mode))
@@ -238,6 +246,7 @@ namespace F75.Tray
                     if (_device == null) { LastError = "no device"; return; }
                     if (_device.Kind == LinkKind.Wired && _engine != null)
                     {
+                        if (!_engine.Running) _engine.Start();   // 首帧才启动，避免启动即压黑键盘
                         _engine.SetFrame(frame);
                         LastSendKind = "direct-0x08";
                     }

@@ -12,7 +12,7 @@ namespace F75.Core
     {
         readonly F75Device _dev;
         readonly object _sync;
-        readonly Thread _thread;
+        Thread _thread;
         volatile bool _running;
         readonly List<byte[]> _frame = new List<byte[]>();
         public int FramesSent;
@@ -38,7 +38,18 @@ namespace F75.Core
             }
         }
 
-        public void Start() { _running = true; _thread.Start(); }
+        public bool Running { get { return _running; } }
+
+        /// 幂等启动：只有首帧需要真正开线程
+        public void Start()
+        {
+            if (_running) return;
+            _running = true;
+            if (_thread.ThreadState == ThreadState.Unstarted) { _thread.Start(); return; }
+            // 线程已结束过一次：重启一个新实例
+            var t = new Thread(Loop) { IsBackground = true };
+            t.Start();
+        }
 
         public void SetOnly(int led, byte r, byte g, byte b)
         {
