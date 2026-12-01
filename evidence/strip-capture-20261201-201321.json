@@ -1,0 +1,78 @@
+{
+ "time": "2026-12-01T20:13:21",
+ "mode": "dongle",
+ "baseline": {
+  "t": 1796123497.0547316,
+  "mode": "dongle",
+  "led": "41a442e96d3d290c",
+  "colors": "279dbfbda94ee44e",
+  "palette": "ca083ab394257542",
+  "battery": 100
+ },
+ "drift": {},
+ "changes": [
+  {
+   "t": 1796123574.188753,
+   "diff": {
+    "colors": {
+     "len_changed": true
+    },
+    "palette": {
+     "len_changed": true
+    }
+   },
+   "unsolicited": [],
+   "battery": 100
+  },
+  {
+   "t": 1796123576.6035478,
+   "diff": {
+    "palette": {
+     "len_changed": true
+    }
+   },
+   "unsolicited": [],
+   "battery": 100
+  },
+  {
+   "t": 1796123577.9727795,
+   "diff": {
+    "colors": {
+     "len_changed": true
+    }
+   },
+   "unsolicited": [],
+   "battery": 100
+  },
+  {
+   "t": 1796123580.3028166,
+   "diff": {
+    "led": {
+     "count": 1,
+     "first": [
+      [
+       18,
+       0,
+       1
+      ]
+     ]
+    }
+   },
+   "unsolicited": [],
+   "battery": 100
+  }
+ ],
+ "final_diff": {
+  "led": {
+   "count": 1,
+   "first": [
+    [
+     18,
+     0,
+     1
+    ]
+   ]
+  }
+ },
+ "battery_end": 100
+}

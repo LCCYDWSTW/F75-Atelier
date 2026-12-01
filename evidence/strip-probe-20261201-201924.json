@@ -1,0 +1,13 @@
+{
+ "time": "2026-12-01T20:19:24",
+ "mode": "2.4G 无线",
+ "baseline": {
+  "t": 1796123946.3731134,
+  "mode": "dongle",
+  "led": "41a442e96d3d290c",
+  "colors": "279dbfbda94ee44e",
+  "palette": "ca083ab394257542",
+  "battery": 100
+ },
+ "rounds": []
+}
