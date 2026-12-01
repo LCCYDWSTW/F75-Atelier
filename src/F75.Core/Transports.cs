@@ -15,6 +15,8 @@ namespace F75.Core
         byte[] ReadMatrix(int layer);
         void Direct(IList<byte[]> rgbPerLed);
         void Realtime(int sub, byte[] data);
+        /// 写 128 字节灯光配置块（不含 0x0A 保存帧）；调用方负责授权与校验
+        void WriteLed(byte[] block);
         bool? Online();
         int? Battery();
     }
@@ -78,6 +80,12 @@ namespace F75.Core
                 req[10 + i * 3] = rgbPerLed[i][2];
             }
             _dev.SetFeature(req);
+        }
+
+        public void WriteLed(byte[] block)
+        {
+            if (block == null || block.Length != 128) throw new ArgumentException("灯光块必须 128 字节");
+            Transfer(F75Proto.WWriteLed, block.Length, block, 0x01);
         }
 
         public void Realtime(int sub, byte[] data) { throw new NotSupportedException("有线通道没有实时流通道"); }
@@ -215,6 +223,28 @@ namespace F75.Core
                 Send(Packet.Build(F75Proto.DRealtime, (byte)total, (byte)i, sub, chunk));
                 Thread.Sleep(8);
             }
+        }
+
+        public void WriteLed(byte[] block)
+        {
+            if (block == null || block.Length != 128) throw new ArgumentException("灯光块必须 128 字节");
+            int total = (block.Length + F75Proto.DongleChunk - 1) / F75Proto.DongleChunk;
+            for (int i = 0; i < total; i++)
+            {
+                int len = Math.Min(F75Proto.DongleChunk, block.Length - i * F75Proto.DongleChunk);
+                var chunk = new byte[len];
+                Array.Copy(block, i * F75Proto.DongleChunk, chunk, 0, len);
+                bool ack = false;
+                for (int t = 0; t < 4 && !ack; t++)
+                {
+                    Send(Packet.Build(F75Proto.DWriteLed, (byte)total, (byte)i, 0, chunk));
+                    var r = Take(F75Proto.DWriteLed, 800);
+                    if (r != null && !((r[2] & 0x80) != 0) && r[3] == i) ack = true;
+                }
+                if (!ack) throw new TimeoutException("2.4G 写块未被确认 idx=" + i);
+                Thread.Sleep(10);
+            }
+            // 不发送 0x0A 保存帧
         }
 
         public void Direct(IList<byte[]> rgbPerLed) { throw new NotSupportedException("2.4G 请用实时流 0x88"); }

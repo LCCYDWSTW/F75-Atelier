@@ -23,6 +23,12 @@ pre{background:#f7f9f5;border:1px solid #e6ece5;border-radius:10px;padding:10px;
   <div class="tabs"><a class="on" href="/">← 返回灯光设置</a></div>
 
   <section class="card">
+    <h2>高级：灯位检测工具</h2>
+    <p>交互式逐项点亮协议灯位（含 Esc 阳性对照），用于确认地址与实体位置。仅在排查时使用。</p>
+    <div><a class="btn primary" id="probeLink" href="/r74" style="text-decoration:none">打开灯位检测</a></div>
+  </section>
+
+  <section class="card">
     <h2>连接状态</h2>
     <p>只读，不发送任何灯光命令。</p>
     <div><button class="btn" id="refresh">刷新状态</button><button class="btn" id="saveReport">导出诊断 JSON</button></div>
@@ -147,5 +153,6 @@ $('stopScan').onclick=function(){
   api('light',{kind:'off'}).catch(function(){});
   log($('scanLog'),'已停止');
 };
+document.getElementById('probeLink').href='/r74?t='+encodeURIComponent(token);
 renderGrid();refresh();setInterval(refresh,3000);
 </script></body></html>

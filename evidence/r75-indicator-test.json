@@ -1,0 +1,23 @@
+﻿{
+    "persistence":  "KEYBOARD_HAS_NO_POWER_SWITCH: 无法做真正断电测试，未验证",
+    "time":  "2026-12-01T22:53:38",
+    "link":  "dongle",
+    "save_frame_sent":  false,
+    "steps":  [
+                  {
+                      "label":  "快闪",
+                      "user":  "是，快的闪",
+                      "value":  1
+                  },
+                  {
+                      "label":  "常亮",
+                      "user":  "是，常亮不闪",
+                      "value":  3
+                  },
+                  {
+                      "label":  "关闭",
+                      "user":  "未单独确认（恢复到安全状态）",
+                      "value":  0
+                  }
+              ]
+}

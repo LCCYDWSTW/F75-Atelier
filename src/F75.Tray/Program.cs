@@ -137,7 +137,6 @@ namespace F75.Tray
             _web = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wwwroot");
             _adapter = new UiAdapter(_presetPath);
             _adapter.OpenWebRequested += () => OpenPanel("");
-            _adapter.OpenStripWebRequested += () => OpenPanel("#strip");
 
             BuildIcon();
             Connect();
@@ -551,7 +550,7 @@ namespace F75.Tray
                 var root = JsonNode.Parse(body) as JsonObject;
                 if (root == null) { FailJson(res, "命令必须是 JSON 对象"); return; }
                 foreach (var kv in root)
-                    if (kv.Key != "kind" && kv.Key != "patch" && kv.Key != "id" && kv.Key != "name" && kv.Key != "settings" && kv.Key != "strip")
+                    if (kv.Key != "kind" && kv.Key != "patch" && kv.Key != "id" && kv.Key != "name" && kv.Key != "settings" && kv.Key != "indicator")
                     { FailJson(res, "未知字段：" + kv.Key); return; }
                 string kind = root["kind"]?.GetValue<string>();
                 if (string.IsNullOrEmpty(kind)) { FailJson(res, "缺少 kind"); return; }
@@ -569,14 +568,13 @@ namespace F75.Tray
                         r = _adapter.Patch(patch);
                         break;
                     }
-                    case "strip":
+                    case "indicator":
                     {
-                        var strip = root["strip"] as JsonObject;
-                        if (strip == null) { FailJson(res, "strip 必须是对象"); return; }
-                        foreach (var kv in strip)
-                            if (Array.IndexOf(new[] { "enabled", "color", "brightness", "speed", "effect", "perLed", "clearPerLed", "restoreFirmware" }, kv.Key) < 0)
-                            { FailJson(res, "未知 strip 字段：" + kv.Key); return; }
-                        r = _adapter.PatchStrip(strip);
+                        var ind = root["indicator"] as JsonObject;
+                        if (ind == null) { FailJson(res, "indicator 必须是对象"); return; }
+                        int value = ind["value"]?.GetValue<int>() ?? -999;
+                        bool confirm = ind["confirm"]?.GetValue<bool>() ?? false;
+                        r = _adapter.SetIndicator(value, confirm);
                         break;
                     }
                     case "release": r = _adapter.Release(); break;

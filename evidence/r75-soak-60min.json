@@ -1,0 +1,14 @@
+﻿[
+    {
+        "phase":  "idle",
+        "uptimeMin":  0.5,
+        "wsMB":  50.3,
+        "privateMB":  15.6,
+        "handles":  412,
+        "threads":  14,
+        "cpuPct":  0,
+        "online":  true,
+        "frames":  487,
+        "pkts":  4870
+    }
+]

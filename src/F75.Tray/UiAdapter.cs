@@ -14,7 +14,7 @@ using F75.Core.Protocol;
 
 namespace F75.Tray
 {
-    public sealed class UiAdapter : IQuickController, IStripQuickController
+    public sealed class UiAdapter : IQuickController
     {
         public const int Slots = 126;
 
@@ -55,14 +55,8 @@ namespace F75.Tray
         volatile bool _rfOnline;
         Thread _rfPoll;
         long _lastWirelessTick;
-        public bool StripEnabled = false;
-        public string StripColor = "#8ad0e0";
-        public int StripBrightness = 6;
-        public string StripEffect = "solid";
-        public int StripSpeed = 2;
         public int FirmwareEffect = -1;      // 0x12 读数：0=关 1=快闪 3=常亮 -1=未知
-        public string StripError = "";
-        readonly Dictionary<int, string> _stripPerLed = new Dictionary<int, string>();
+        public string IndicatorReport = "";
 
         // R7.4 灯位探针：只点亮指定地址，其余全黑，用于交互式目视定位
         public bool ProbeActive;
@@ -164,34 +158,6 @@ namespace F75.Tray
             });
         }
 
-        // ---------------- IStripQuickController（托盘原生控件用，走同一命令入口）
-        public StripQuickState StripSnapshot
-        {
-            get
-            {
-                lock (_lock)
-                    return new StripQuickState(_online, StripEnabled, StripBrightness, StripColor,
-                                               StripEffect, FirmwareEffect > 0, StripError);
-            }
-        }
-
-        public System.Threading.Tasks.Task SetStripBrightnessAsync(int brightness)
-        {
-            return System.Threading.Tasks.Task.Run(() =>
-            {
-                var node = new JsonObject
-                {
-                    ["enabled"] = true,
-                    ["brightness"] = Math.Max(0, Math.Min(9, brightness))
-                };
-                var r = PatchStrip(node);
-                if (!r.Ok) throw new InvalidOperationException(r.Error);
-            });
-        }
-
-        public void OpenStripWeb() { OpenStripWebRequested?.Invoke(); }
-        public event Action OpenStripWebRequested;
-
         public void OpenWeb() { OpenWebRequested?.Invoke(); }
         public event Action OpenWebRequested;
 
@@ -290,80 +256,90 @@ namespace F75.Tray
             return Result.Good();
         }
 
-        static readonly string[] StripEffects = { "solid", "perKey", "gradient", "breathing", "rainbow", "wave", "flow" };
-
-        /// 竖条灯独立控制（1..11）。不触碰 0x12、不写配置块。
-        public Result PatchStrip(JsonObject s)
+        static bool SameBytes(byte[] x, byte[] y)
         {
+            if (x == null || y == null || x.Length != y.Length) return false;
+            for (int i = 0; i < x.Length; i++) if (x[i] != y[i]) return false;
+            return true;
+        }
+
+        /// 单次读取指示灯效（0x12）
+        public int ReadIndicator()
+        {
+            var dev = _device;
+            if (dev == null || _ioLock == null) return -1;
+            try
+            {
+                byte[] b;
+                lock (_ioLock) b = dev.Transport.ReadLed();
+                if (b != null && b.Length > 0x12) { FirmwareEffect = b[0x12]; return b[0x12]; }
+            }
+            catch (Exception) { }
+            return -1;
+        }
+
+        /// 单次受控写入指示灯效 0x12；写前读三次一致、只改一个字节、写后回读、不发保存帧。
+        public Result SetIndicator(int value, bool confirm)
+        {
+            if (value != 0 && value != 1 && value != 3)
+                return Result.Fail("指示灯效只支持 0=关闭 / 1=快闪 / 3=常亮");
+            if (!confirm)
+                return Result.Fail("写入指示灯效需要 confirm:true 明确确认（单次操作，不会保存到板载）");
             lock (_lock)
             {
                 if (!_online) return Result.Fail("键盘未连接，命令未发送");
-                if (ProbeActive) { ProbeActive = false; ProbeIds = new int[0]; }
-                if (StripIds.Length == 0)
-                    return Result.Fail("竖条灯 RGB 地址尚未确认（原 1–11 与主键重叠已撤回），该功能暂停；0x12 指示灯效请用键盘 Fn+左Shift");
-                try
-                {
-                    if (s.TryGetPropertyValue("enabled", out var en) && en != null) StripEnabled = en.GetValue<bool>();
-                    if (s.TryGetPropertyValue("color", out var co) && co != null)
-                    {
-                        string c = NormalizeColor(co.GetValue<string>());
-                        if (c == null) return Result.Fail("竖条颜色必须是 #rrggbb");
-                        StripColor = c;
-                    }
-                    if (s.TryGetPropertyValue("brightness", out var br) && br != null)
-                    {
-                        int v = br.GetValue<int>();
-                        if (v < 0 || v > 9) return Result.Fail("竖条亮度超出 0..9");
-                        StripBrightness = v;
-                    }
-                    if (s.TryGetPropertyValue("speed", out var sp) && sp != null)
-                    {
-                        int v = sp.GetValue<int>();
-                        if (v < 0 || v > 4) return Result.Fail("竖条速度超出 0..4");
-                        StripSpeed = v;
-                    }
-                    if (s.TryGetPropertyValue("effect", out var ef) && ef != null)
-                    {
-                        string e = ef.GetValue<string>();
-                        if (Array.IndexOf(StripEffects, e) < 0) return Result.Fail("未知竖条灯效：" + e);
-                        StripEffect = e;
-                    }
-                    if (s.TryGetPropertyValue("clearPerLed", out var cp) && cp != null && cp.GetValue<bool>())
-                        _stripPerLed.Clear();
-                    if (s.TryGetPropertyValue("perLed", out var pl) && pl is JsonObject po)
-                    {
-                        foreach (var kv in po)
-                        {
-                            if (!int.TryParse(kv.Key, out int id) || !StripIdSet.Contains(id))
-                                return Result.Fail("竖条灯位必须是 1..11：" + kv.Key);
-                            string c = NormalizeColor(kv.Value?.GetValue<string>());
-                            if (c == null) return Result.Fail("竖条灯位颜色非法：" + kv.Key);
-                            _stripPerLed[id] = c;
-                        }
-                        if (!s.ContainsKey("effect")) StripEffect = "perKey";
-                    }
-                    if (s.TryGetPropertyValue("restoreFirmware", out var rf) && rf != null && rf.GetValue<bool>())
-                    {
-                        // 主机直推是整帧覆盖：主键区仍在直推时，无法只把竖条交还固件
-                        if (_owner == "host" && _on)
-                            return Result.Fail("主键区直推中，无法单独交还竖条固件控制；请先恢复键盘自身灯效（release）");
-                        StripEnabled = false;
-                        _stripPerLed.Clear();
-                    }
-                    StripError = "";
-                }
-                catch (Exception ex) { return Result.Fail("竖条命令格式错误：" + ex.Message); }
-                bool pureRestore = s.ContainsKey("restoreFirmware") && StripEnabled == false && _perKey.Count == 0 && _raw.Count == 0 && _owner == "firmware";
-                if (!pureRestore)
-                {
-                    _owner = "host";
-                    RenderStatic();
-                    Push();
-                }
-                _revision++;
+                if (_owner == "host")
+                    return Result.Fail("主键区直推中，写指示灯效可能不可见；请先恢复键盘自身灯效（release）");
             }
-            Raise();
-            return Result.Good();
+            var dev = _device;
+            if (dev == null || _ioLock == null) return Result.Fail("无设备");
+            try
+            {
+                byte[] r1, r2, r3;
+                lock (_ioLock)
+                {
+                    r1 = dev.Transport.ReadLed();
+                    Thread.Sleep(120);
+                    r2 = dev.Transport.ReadLed();
+                    Thread.Sleep(120);
+                    r3 = dev.Transport.ReadLed();
+                }
+                if (!SameBytes(r1, r2) || !SameBytes(r1, r3))
+                    return Result.Fail("连续读取配置块不一致，已放弃写入（不重试）");
+                if (r1.Length <= 0x12) return Result.Fail("配置块长度异常");
+                byte before = r1[0x12];
+                if (before == value)
+                {
+                    FirmwareEffect = value;
+                    IndicatorReport = "已经是该状态（0x12=" + value + "），未写入";
+                    return Result.Good();
+                }
+                var mod = (byte[])r1.Clone();
+                mod[0x12] = (byte)value;
+                int diff = 0;
+                for (int i = 0; i < r1.Length; i++) if (r1[i] != mod[i]) diff++;
+                if (diff != 1) return Result.Fail("内部校验失败：差异不是仅 0x12，已放弃写入");
+
+                lock (_ioLock) dev.Transport.WriteLed(mod);   // 不发送 0x0A 保存帧
+                Thread.Sleep(180);
+
+                byte[] b1, b2;
+                lock (_ioLock) { b1 = dev.Transport.ReadLed(); Thread.Sleep(120); b2 = dev.Transport.ReadLed(); }
+                if (!SameBytes(b1, b2)) return Result.Fail("写入后读取不稳定，无法确认结果");
+                if (b1[0x12] != value) return Result.Fail("写入后回读值不一致：期望 " + value + "，实际 " + b1[0x12]);
+                int other = 0;
+                for (int i = 0; i < mod.Length && i < b1.Length; i++)
+                    if (i != 0x12 && mod[i] != b1[i]) other++;
+                FirmwareEffect = value;
+                IndicatorReport = "0x12 " + before + " -> " + value + "，已回读确认" + (other > 0 ? "（其余字节由键盘自身变化 " + other + " 个）" : "，其余字节未变");
+                lock (_lock) _revision++;
+                Raise();
+                return Result.Good();
+            }
+            catch (Exception ex)
+            {
+                return Result.Fail("写入失败：" + ex.Message);
+            }
         }
 
         public Result StartProbe(IList<int> ids, string color)
@@ -411,8 +387,6 @@ namespace F75.Tray
                     try { _engine.Stop(); } catch (Exception ex) { LastError = ex.Message; }
                 }
                 _owner = "firmware";
-                StripEnabled = false;
-                _stripPerLed.Clear();
                 _revision++;
             }
             Raise();
@@ -498,17 +472,10 @@ namespace F75.Tray
                 sb.Append(",\"wirelessPackets\":").Append(WirelessPackets);
                 sb.Append(",\"lastWirelessMs\":").Append(LastWirelessMs);
                 sb.Append(",\"rfOnline\":").Append(_rfOnline ? "true" : "false");
-                sb.Append(",\"strip\":{\"enabled\":").Append(StripEnabled ? "true" : "false");
-                sb.Append(",\"color\":\"").Append(StripColor).Append("\"");
-                sb.Append(",\"brightness\":").Append(StripBrightness);
-                sb.Append(",\"effect\":\"").Append(StripEffect).Append("\"");
-                sb.Append(",\"speed\":").Append(StripSpeed);
-                sb.Append(",\"firmwareEffect\":").Append(FirmwareEffect);
-                sb.Append(",\"firmwareOverride\":").Append(FirmwareEffect > 0 ? "true" : "false");
-                sb.Append(",\"perLed\":{");
-                bool pf = true;
-                foreach (var kv in _stripPerLed) { if (!pf) sb.Append(','); pf = false; sb.Append('"').Append(kv.Key).Append("\":\"").Append(kv.Value).Append('"'); }
-                sb.Append("},\"error\":\"").Append(Esc(StripError)).Append("\"}");
+                sb.Append(",\"indicator\":{\"value\":").Append(FirmwareEffect);
+                sb.Append(",\"label\":\"").Append(FirmwareEffect == 0 ? "关闭" : FirmwareEffect == 1 ? "快闪" : FirmwareEffect == 3 ? "常亮" : "未知").Append("\"");
+                if (!string.IsNullOrEmpty(IndicatorReport)) sb.Append(",\"lastWrite\":\"").Append(Esc(IndicatorReport)).Append("\"");
+                sb.Append("}");
                 sb.Append(",\"lastError\":\"").Append(Esc(LastError)).Append("\"");
                 sb.Append('}');
                 return sb.ToString();
@@ -540,75 +507,8 @@ namespace F75.Tray
                     if (_perKey.TryGetValue(id, out var hex)) _frame[id] = Scale(ParseRgb(hex), k);
                     else _frame[id] = new byte[] { baseC[0], baseC[1], baseC[2] };
                 }
-                RenderStripStatic();
                 foreach (var kv in _raw)
                     if (kv.Key >= 0 && kv.Key < Slots) _frame[kv.Key] = Scale(ParseRgb(kv.Value), k);
-            }
-        }
-
-        void RenderStripStatic()
-        {
-            if (!StripEnabled || StripIds.Length == 0)
-            {
-                foreach (int id in StripIds) _frame[id] = new byte[] { 0, 0, 0 };
-                return;
-            }
-            double k = StripBrightness / 9.0;
-            var baseC = Scale(ParseRgb(StripColor), k);
-            for (int i = 0; i < StripIds.Length; i++)
-            {
-                int id = StripIds[i];
-                if (StripEffect == "perKey" && _stripPerLed.TryGetValue(id, out var hex))
-                    _frame[id] = Scale(ParseRgb(hex), k);
-                else if (StripEffect == "gradient")
-                {
-                    double t = StripIds.Length <= 1 ? 0 : i / (double)(StripIds.Length - 1);
-                    _frame[id] = Scale(ParseRgb(StripColor), k * (1.0 - 0.8 * t));
-                }
-                else _frame[id] = new byte[] { baseC[0], baseC[1], baseC[2] };
-            }
-        }
-
-        static bool IsStripDynamic(string e)
-        {
-            return e == "breathing" || e == "rainbow" || e == "wave" || e == "flow";
-        }
-
-        void RenderStripDynamic()
-        {
-            if (!StripEnabled || StripIds.Length == 0) { foreach (int id in StripIds) _frame[id] = new byte[] { 0, 0, 0 }; return; }
-            double k = StripBrightness / 9.0;
-            var baseC = ParseRgb(StripColor);
-            int n = StripIds.Length;
-            double speed = 0.6 + StripSpeed * 0.35;
-            for (int i = 0; i < n; i++)
-            {
-                int id = StripIds[i];
-                byte[] c;
-                switch (StripEffect)
-                {
-                    case "breathing":
-                        c = Scale(baseC, k * (0.3 + 0.7 * (0.5 + 0.5 * Math.Sin(_phase * 2.0 * speed))));
-                        break;
-                    case "rainbow":
-                        c = Scale(Hsv((i / (double)n + _phase * 0.08 * speed) % 1.0), k);
-                        break;
-                    case "wave":
-                        c = Scale(baseC, k * (0.15 + 0.85 * Math.Max(0, Math.Sin(_phase * 1.6 * speed - i * 0.55))));
-                        break;
-                    case "flow":
-                    {
-                        double pos = (_phase * 0.9 * speed) % (n + 3);
-                        double d = Math.Abs(i - pos);
-                        double v = d < 2.5 ? (1.0 - d / 2.5) : 0.06;
-                        c = Scale(baseC, k * v);
-                        break;
-                    }
-                    default:
-                        c = Scale(baseC, k);
-                        break;
-                }
-                _frame[id] = c;
             }
         }
 
@@ -660,7 +560,6 @@ namespace F75.Tray
                     }
                     _frame[id] = c;
                 }
-                if (IsStripDynamic(StripEffect)) RenderStripDynamic(); else RenderStripStatic();
                 foreach (var kv in _raw)
                     if (kv.Key >= 0 && kv.Key < Slots) _frame[kv.Key] = Scale(ParseRgb(kv.Value), k);
             }
@@ -737,8 +636,7 @@ namespace F75.Tray
                         else
                         {
                             bool keysDyn = _on && IsDynamic(_effect);
-                            bool stripDyn = StripEnabled && IsStripDynamic(StripEffect);
-                            needDyn = _owner == "host" && _online && (keysDyn || stripDyn);
+                            needDyn = _owner == "host" && _online && keysDyn;
                             needKeep = _owner == "host" && _online && _device != null && _device.Kind == LinkKind.Dongle;
                         }
                     }
