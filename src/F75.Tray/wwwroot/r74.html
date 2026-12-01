@@ -40,9 +40,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
       </div>
     </div>
     <div class="btns">
-      <button id="vStrip">竖条亮了</button>
-      <button id="vKey">普通按键亮了</button>
-      <button id="vNone">都没亮</button>
+      <button id="vStrip" disabled>竖条亮了</button>
+      <button id="vKey" disabled>普通按键亮了</button>
+      <button id="vNone" disabled>都没亮</button>
       <button class="warn" id="btnStop">停止测试并恢复原灯效</button>
     </div>
     <p id="answerHint" class="hidden" style="margin-top:10px;color:#8a5a00">请在下面的键盘图上点一下亮起来的那个键。</p>
@@ -84,16 +84,21 @@ function renderItem(){
   picking=false;$('answerHint').classList.add('hidden');
   $('pickHint').classList.remove('hidden');
 }
+function enableVerdicts(on){['vStrip','vKey','vNone'].forEach(function(id){$(id).disabled=!on;});}
 function startTest(){
   var it=items[idx];
   picking=false;
-  api('r74/start',{ids:it.ids,color:'#ff00ff'}).then(function(){
+  api('r74/stop',{}).catch(function(){}).then(function(){ return api('r74/start',{ids:it.ids,color:'#ff00ff'}); })
+  .then(function(){
     $('btnStart').disabled=true;
-    log('开始测试：'+it.label+'（'+(it.control?'阳性对照':'待确认')+'）');
+    enableVerdicts(true);
+    log('开始测试：'+it.label+'（'+(it.control?'阳性对照':'待确认')+'）——灯已常亮，看完点结论');
   }).catch(function(e){log('开始失败：'+e.message)});
 }
 function record(verdict,keyId){
   var it=items[idx];
+  enableVerdicts(false);
+  api('r74/stop',{}).catch(function(){});   // 立即熄灭，避免下项误把残留当成本项
   var row={index:idx,label:it.label,ids:it.ids,control:!!it.control,verdict:verdict,keyId:keyId==null?null:keyId};
   results.push(row);
   api('r74/result',row).catch(function(){});
@@ -132,7 +137,7 @@ document.addEventListener('DOMContentLoaded',function(){
   $('btnStart').onclick=startTest;
   $('btnRetest').onclick=function(){ startTest(); };
   $('vStrip').onclick=function(){ record('strip',null); };
-  $('vKey').onclick=function(){ if(picking)return; picking=true; $('answerHint').classList.remove('hidden'); $('pickHint').classList.add('hidden'); };
+  $('vKey').onclick=function(){ if(picking)return; picking=true; $('answerHint').classList.remove('hidden'); $('answerHint').textContent='请在键盘图上点一下「正在亮着」的那个键（不是随便点一个）'; $('pickHint').classList.add('hidden'); };
   $('vNone').onclick=function(){ record('none',null); };
   $('btnStop').onclick=function(){ api('r74/stop',{}).then(function(){ log('已停止测试并恢复原灯效。'); $('btnStart').disabled=false; }); };
   window.addEventListener('beforeunload',function(){ try{navigator.sendBeacon('/api/r74/stop?t='+encodeURIComponent(TOKEN),new Blob(['{}'],{type:'application/json'}));}catch(e){} });
