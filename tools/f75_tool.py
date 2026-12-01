@@ -55,6 +55,10 @@ class Session:
                 self.link = f75proto.DongleLink(dev)
             self.dev = dev
             self.log('已连接: %s (%s:%s)' % (self.link.kind_name, info['vid'], info['pid']))
+            try:
+                self.save_backup('session-start')
+            except Exception as e:
+                self.log('自动备份失败: %s' % e)
             return self.link
         raise OSError('未找到 F75 设备（有线 258a:010c 或 2.4G 3554:fa09）')
 
