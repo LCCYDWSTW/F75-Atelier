@@ -1,0 +1,37 @@
+﻿[
+    {
+        "label":  "1 idle-tray",
+        "wsMB":  51.9,
+        "privMB":  12.6,
+        "cpuPct":  0.008,
+        "handles":  352
+    },
+    {
+        "label":  "2 web-open",
+        "wsMB":  54.5,
+        "privMB":  13.8,
+        "cpuPct":  0.008,
+        "handles":  378
+    },
+    {
+        "label":  "3 static-preview",
+        "wsMB":  55.6,
+        "privMB":  14.1,
+        "cpuPct":  0.024,
+        "handles":  378
+    },
+    {
+        "label":  "4 dynamic-preview-30fps",
+        "wsMB":  56.4,
+        "privMB":  14.7,
+        "cpuPct":  0.033,
+        "handles":  377
+    },
+    {
+        "label":  "5 after-stop",
+        "wsMB":  55.8,
+        "privMB":  13.9,
+        "cpuPct":  0.02,
+        "handles":  377
+    }
+]
