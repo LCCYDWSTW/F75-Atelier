@@ -7,6 +7,76 @@ static class Program
 {
     static int _pass, _fail;
 
+    static int DongleTransportProbe()
+    {
+        foreach (var d in HidEnumerator.List())
+        {
+            if (d.VendorId == F75Proto.DongleVid && d.ProductId == F75Proto.DonglePid && d.UsagePage == 0xFF02)
+            {
+                var hid = new HidDevice(d.Path);
+                var tr = new F75.Core.DongleTransport(hid);
+                Console.WriteLine("transport created");
+                try { Console.WriteLine("online = " + tr.Online()); }
+                catch (Exception ex) { Console.WriteLine("online throw " + ex.GetType().Name + ": " + ex.Message); }
+                try
+                {
+                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                    var led = tr.ReadLed();
+                    Console.WriteLine("led len=" + led.Length + " ms=" + sw.ElapsedMilliseconds + " mode=" + led[10]);
+                }
+                catch (Exception ex) { Console.WriteLine("led throw " + ex.GetType().Name + ": " + ex.Message); }
+                try { Console.WriteLine("battery = " + tr.Battery()); }
+                catch (Exception ex) { Console.WriteLine("battery throw " + ex.Message); }
+                return 0;
+            }
+        }
+        Console.WriteLine("no dongle iface");
+        return 1;
+    }
+
+    /// 2.4G 裸链路探测：直接写 0x07 / 0x44，逐帧打印读到什么，用于定位 C# 与 Python 差异
+    static int DongleProbe()
+    {
+        HidDevice dev = null;
+        foreach (var d in HidEnumerator.List())
+        {
+            if (d.VendorId == F75Proto.DongleVid && d.ProductId == F75Proto.DonglePid && d.UsagePage == 0xFF02)
+            {
+                Console.WriteLine("path=" + d.Path + " in=" + d.InLength + " out=" + d.OutLength);
+                dev = new HidDevice(d.Path);
+                break;
+            }
+        }
+        if (dev == null) { Console.WriteLine("没有接收器命令接口"); return 1; }
+        try
+        {
+            foreach (var cmd in new byte[] { 0x07, 0x44 })
+            {
+                var pkt = Packet.Build(cmd, 1, 0, 0, null);
+                Console.WriteLine("-> send " + BitConverter.ToString(pkt));
+                try { dev.Write(pkt, 800); Console.WriteLine("   write ok"); }
+                catch (Exception ex) { Console.WriteLine("   write fail " + ex.Message); continue; }
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                int got = 0;
+                while (sw.ElapsedMilliseconds < 2500 && got < 8)
+                {
+                    try
+                    {
+                        var r = dev.Read(20, 400);
+                        Console.WriteLine("   <- " + (r == null ? "null" : BitConverter.ToString(r)));
+                        got++;
+                    }
+                    catch (TimeoutException) { }
+                    catch (Exception ex) { Console.WriteLine("   read fail " + ex.GetType().Name + ": " + ex.Message); break; }
+                }
+                Console.WriteLine("   cmd 0x" + cmd.ToString("x2") + " got " + got + " reads");
+                System.Threading.Thread.Sleep(150);
+            }
+        }
+        finally { dev.Dispose(); }
+        return 0;
+    }
+
     static void Check(string name, bool ok, string detail = "")
     {
         if (ok) { _pass++; Console.WriteLine("  PASS  " + name); }
@@ -19,8 +89,10 @@ static class Program
         Check(name, ok, "实际 " + actual + " / 期望 " + expected);
     }
 
-    static int Main()
+    static int Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == "dongle-raw") return DongleProbe();
+        if (args.Length > 0 && args[0] == "dongle-transport") return DongleTransportProbe();
         Console.WriteLine("== 1. 块选择器 ==");
         Eq("0x84 灯光块 -> 0x01", BlockSelector.ForCommand(0x84), (byte)0x01);
         Eq("0x86 单键配色 -> 0x01", BlockSelector.ForCommand(0x86), (byte)0x01);

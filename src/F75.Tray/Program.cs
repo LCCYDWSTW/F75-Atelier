@@ -163,6 +163,7 @@ namespace F75.Tray
                     Application.Exit();
                 };
                 _flyout.Show();
+                _flyout.FitToContent();
                 timer.Start();
                 Application.Run();
                 return;
@@ -529,8 +530,9 @@ namespace F75.Tray
 
         static string LegacyState()
         {
-            bool online; string link; string err;
-            lock (_cacheLock) { online = _cachedOnline; link = _cachedLink; err = _cachedError; }
+            bool online = _adapter.IsOnline;
+            string link = _adapter.LinkName;
+            string err = _adapter.LastError;
             var sb = new StringBuilder();
             sb.Append("{\"connected\":").Append(online ? "true" : "false");
             sb.Append(",\"link\":\"").Append(link == "wired" ? "USB 有线" : (link == "dongle" ? "2.4G 接收器" : "")).Append("\"");
@@ -538,6 +540,7 @@ namespace F75.Tray
             sb.Append(",\"keyboardOnline\":").Append(online ? "true" : "false");
             sb.Append(",\"batteryVerified\":false,\"stripVerified\":false");
             sb.Append(",\"framesPushed\":").Append(_adapter.FramesPushed);
+            sb.Append(",\"rfOnline\":").Append(_adapter.RfOnline ? "true" : "false");
             sb.Append(",\"pushError\":\"").Append(err).Append("\"}");
             return sb.ToString();
         }
@@ -546,12 +549,10 @@ namespace F75.Tray
         {
             var sb = new StringBuilder();
             sb.Append("{\"gate\":").Append(_gate == null ? "false" : "true");
-            lock (_cacheLock)
-            {
-                sb.Append(",\"device\":\"").Append(_cachedLink).Append("\"");
-                sb.Append(",\"online\":").Append(_cachedOnline ? "true" : "false");
-                sb.Append(",\"error\":\"").Append(_cachedError).Append("\"");
-            }
+            sb.Append(",\"device\":\"").Append(_adapter.LinkName).Append("\"");
+            sb.Append(",\"online\":").Append(_adapter.IsOnline ? "true" : "false");
+            sb.Append(",\"rfOnline\":").Append(_adapter.RfOnline ? "true" : "false");
+            sb.Append(",\"error\":\"").Append(_adapter.LastError).Append("\"");
             sb.Append(",\"framesPushed\":").Append(_adapter.FramesPushed);
             sb.Append(",\"engineRunning\":").Append(_adapter.EngineRunning ? "true" : "false");
             sb.Append(",\"engineFrames\":").Append(_adapter.EngineFrames);

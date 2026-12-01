@@ -1,0 +1,68 @@
+﻿[
+    {
+        "step":  "red",
+        "request":  "{\"kind\":\"patch\",\"patch\":{\"on\":true,\"effect\":\"solid\",\"color\":\"#ff0000\",\"clearPerKey\":true}}",
+        "response":  "{\"ok\":true,\"state\":{\"revision\":1,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":true,\"brightness\":6,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ff0000\",\"perKey\":{},\"presets\":[],\"framesPushed\":1,\"lastError\":\"\"}}",
+        "diag":  "{\"gate\":true,\"device\":\"wired\",\"online\":true,\"error\":\"\",\"framesPushed\":1,\"engineRunning\":true,\"engineFrames\":55,\"state\":{\"revision\":1,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":true,\"brightness\":6,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ff0000\",\"perKey\":{},\"presets\":[],\"framesPushed\":1,\"lastError\":\"\"}}"
+    },
+    {
+        "step":  "green",
+        "request":  "{\"kind\":\"patch\",\"patch\":{\"color\":\"#00ff00\"}}",
+        "response":  "{\"ok\":true,\"state\":{\"revision\":2,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":true,\"brightness\":6,\"speed\":2,\"effect\":\"solid\",\"color\":\"#00ff00\",\"perKey\":{},\"presets\":[],\"framesPushed\":2,\"lastError\":\"\"}}",
+        "diag":  "{\"gate\":true,\"device\":\"wired\",\"online\":true,\"error\":\"\",\"framesPushed\":2,\"engineRunning\":true,\"engineFrames\":108,\"state\":{\"revision\":2,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":true,\"brightness\":6,\"speed\":2,\"effect\":\"solid\",\"color\":\"#00ff00\",\"perKey\":{},\"presets\":[],\"framesPushed\":2,\"lastError\":\"\"}}"
+    },
+    {
+        "step":  "blue",
+        "request":  "{\"kind\":\"patch\",\"patch\":{\"color\":\"#0000ff\"}}",
+        "response":  "{\"ok\":true,\"state\":{\"revision\":3,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":true,\"brightness\":6,\"speed\":2,\"effect\":\"solid\",\"color\":\"#0000ff\",\"perKey\":{},\"presets\":[],\"framesPushed\":3,\"lastError\":\"\"}}",
+        "diag":  "{\"gate\":true,\"device\":\"wired\",\"online\":true,\"error\":\"\",\"framesPushed\":3,\"engineRunning\":true,\"engineFrames\":161,\"state\":{\"revision\":3,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":true,\"brightness\":6,\"speed\":2,\"effect\":\"solid\",\"color\":\"#0000ff\",\"perKey\":{},\"presets\":[],\"framesPushed\":3,\"lastError\":\"\"}}"
+    },
+    {
+        "step":  "white",
+        "request":  "{\"kind\":\"patch\",\"patch\":{\"color\":\"#ffffff\"}}",
+        "response":  "{\"ok\":true,\"state\":{\"revision\":4,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":true,\"brightness\":6,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ffffff\",\"perKey\":{},\"presets\":[],\"framesPushed\":4,\"lastError\":\"\"}}",
+        "diag":  "{\"gate\":true,\"device\":\"wired\",\"online\":true,\"error\":\"\",\"framesPushed\":4,\"engineRunning\":true,\"engineFrames\":214,\"state\":{\"revision\":4,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":true,\"brightness\":6,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ffffff\",\"perKey\":{},\"presets\":[],\"framesPushed\":4,\"lastError\":\"\"}}"
+    },
+    {
+        "step":  "dim3",
+        "request":  "{\"kind\":\"patch\",\"patch\":{\"brightness\":3}}",
+        "response":  "{\"ok\":true,\"state\":{\"revision\":5,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":true,\"brightness\":3,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ffffff\",\"perKey\":{},\"presets\":[],\"framesPushed\":5,\"lastError\":\"\"}}",
+        "diag":  "{\"gate\":true,\"device\":\"wired\",\"online\":true,\"error\":\"\",\"framesPushed\":5,\"engineRunning\":true,\"engineFrames\":262,\"state\":{\"revision\":5,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":true,\"brightness\":3,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ffffff\",\"perKey\":{},\"presets\":[],\"framesPushed\":5,\"lastError\":\"\"}}"
+    },
+    {
+        "step":  "bright9",
+        "request":  "{\"kind\":\"patch\",\"patch\":{\"brightness\":9}}",
+        "response":  "{\"ok\":true,\"state\":{\"revision\":6,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":true,\"brightness\":9,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ffffff\",\"perKey\":{},\"presets\":[],\"framesPushed\":6,\"lastError\":\"\"}}",
+        "diag":  "{\"gate\":true,\"device\":\"wired\",\"online\":true,\"error\":\"\",\"framesPushed\":6,\"engineRunning\":true,\"engineFrames\":309,\"state\":{\"revision\":6,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":true,\"brightness\":9,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ffffff\",\"perKey\":{},\"presets\":[],\"framesPushed\":6,\"lastError\":\"\"}}"
+    },
+    {
+        "step":  "single0",
+        "request":  "{\"kind\":\"patch\",\"patch\":{\"on\":true,\"effect\":\"solid\",\"perKey\":{\"0\":\"#ffffff\"},\"clearPerKey\":true}}",
+        "response":  "{\"ok\":true,\"state\":{\"revision\":7,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":true,\"brightness\":9,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ffffff\",\"perKey\":{\"0\":\"#ffffff\"},\"presets\":[],\"framesPushed\":7,\"lastError\":\"\"}}",
+        "diag":  "{\"gate\":true,\"device\":\"wired\",\"online\":true,\"error\":\"\",\"framesPushed\":7,\"engineRunning\":true,\"engineFrames\":362,\"state\":{\"revision\":7,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":true,\"brightness\":9,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ffffff\",\"perKey\":{\"0\":\"#ffffff\"},\"presets\":[],\"framesPushed\":7,\"lastError\":\"\"}}"
+    },
+    {
+        "step":  "multi",
+        "request":  "{\"kind\":\"patch\",\"patch\":{\"perKey\":{\"12\":\"#ff0000\",\"18\":\"#00ff00\",\"30\":\"#0000ff\",\"35\":\"#ffffff\"},\"clearPerKey\":true}}",
+        "response":  "{\"ok\":true,\"state\":{\"revision\":8,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":true,\"brightness\":9,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ffffff\",\"perKey\":{\"12\":\"#ff0000\",\"18\":\"#00ff00\",\"30\":\"#0000ff\",\"35\":\"#ffffff\"},\"presets\":[],\"framesPushed\":8,\"lastError\":\"\"}}",
+        "diag":  "{\"gate\":true,\"device\":\"wired\",\"online\":true,\"error\":\"\",\"framesPushed\":8,\"engineRunning\":true,\"engineFrames\":422,\"state\":{\"revision\":8,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":true,\"brightness\":9,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ffffff\",\"perKey\":{\"12\":\"#ff0000\",\"18\":\"#00ff00\",\"30\":\"#0000ff\",\"35\":\"#ffffff\"},\"presets\":[],\"framesPushed\":8,\"lastError\":\"\"}}"
+    },
+    {
+        "step":  "gradient",
+        "request":  "{\"kind\":\"patch\",\"patch\":{\"perKey\":{\"0\":\"#ff0000\",\"89\":\"#0000ff\"},\"clearPerKey\":true}}",
+        "response":  "{\"ok\":true,\"state\":{\"revision\":9,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":true,\"brightness\":9,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ffffff\",\"perKey\":{\"0\":\"#ff0000\",\"89\":\"#0000ff\"},\"presets\":[],\"framesPushed\":9,\"lastError\":\"\"}}",
+        "diag":  "{\"gate\":true,\"device\":\"wired\",\"online\":true,\"error\":\"\",\"framesPushed\":9,\"engineRunning\":true,\"engineFrames\":475,\"state\":{\"revision\":9,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":true,\"brightness\":9,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ffffff\",\"perKey\":{\"0\":\"#ff0000\",\"89\":\"#0000ff\"},\"presets\":[],\"framesPushed\":9,\"lastError\":\"\"}}"
+    },
+    {
+        "step":  "off",
+        "request":  "{\"kind\":\"patch\",\"patch\":{\"on\":false}}",
+        "response":  "{\"ok\":true,\"state\":{\"revision\":10,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":false,\"brightness\":9,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ffffff\",\"perKey\":{\"0\":\"#ff0000\",\"89\":\"#0000ff\"},\"presets\":[],\"framesPushed\":10,\"lastError\":\"\"}}",
+        "diag":  "{\"gate\":true,\"device\":\"wired\",\"online\":true,\"error\":\"\",\"framesPushed\":10,\"engineRunning\":true,\"engineFrames\":528,\"state\":{\"revision\":10,\"online\":true,\"link\":\"wired\",\"owner\":\"host\",\"on\":false,\"brightness\":9,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ffffff\",\"perKey\":{\"0\":\"#ff0000\",\"89\":\"#0000ff\"},\"presets\":[],\"framesPushed\":10,\"lastError\":\"\"}}"
+    },
+    {
+        "step":  "release",
+        "request":  "{\"kind\":\"release\"}",
+        "response":  "{\"ok\":true,\"state\":{\"revision\":11,\"online\":true,\"link\":\"wired\",\"owner\":\"firmware\",\"on\":false,\"brightness\":9,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ffffff\",\"perKey\":{\"0\":\"#ff0000\",\"89\":\"#0000ff\"},\"presets\":[],\"framesPushed\":10,\"lastError\":\"\"}}",
+        "diag":  "{\"gate\":true,\"device\":\"wired\",\"online\":true,\"error\":\"\",\"framesPushed\":10,\"engineRunning\":false,\"engineFrames\":529,\"state\":{\"revision\":11,\"online\":true,\"link\":\"wired\",\"owner\":\"firmware\",\"on\":false,\"brightness\":9,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ffffff\",\"perKey\":{\"0\":\"#ff0000\",\"89\":\"#0000ff\"},\"presets\":[],\"framesPushed\":10,\"lastError\":\"\"}}"
+    }
+]

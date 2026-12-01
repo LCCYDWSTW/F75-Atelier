@@ -53,6 +53,10 @@ namespace F75.Tray
         string _color = "#8ad0e0";
         double _phase;
         string _presetPath;
+        volatile bool _rfOnline;
+        Thread _rfPoll;
+        long _lastWirelessTick;
+        public int WirelessFps = 10;
         public string LastError = "";
         public int FramesPushed;
         public int Commands;
@@ -65,6 +69,10 @@ namespace F75.Tray
         }
 
         public event Action StateChanged;
+
+        public bool IsOnline { get { return _online; } }
+        public string LinkName { get { return _link; } }
+        public bool RfOnline { get { return _rfOnline; } }
 
         public bool EngineRunning { get { var e = _engine; return e != null && e.Running; } }
         public int EngineFrames { get { var e = _engine; return e == null ? 0 : e.FramesSent; } }
@@ -87,12 +95,18 @@ namespace F75.Tray
                 // 2.4G 尚未通过验证：只有有线才允许控制
                 _link = device == null ? "none" : (device.Kind == LinkKind.Wired ? "wired" : "dongle");
                 _online = device != null && device.Kind == LinkKind.Wired;
+                _rfOnline = false;
                 // 启动不发送任何帧；owner 保持 firmware
             }
             if (_ticker == null)
             {
                 _ticker = new Thread(Tick) { IsBackground = true };
                 _ticker.Start();
+            }
+            if (device != null && device.Kind == LinkKind.Dongle && _rfPoll == null)
+            {
+                _rfPoll = new Thread(RfPoll) { IsBackground = true };
+                _rfPoll.Start();
             }
             Raise();
         }
@@ -354,6 +368,32 @@ namespace F75.Tray
             }
         }
 
+        void RfPoll()
+        {
+            while (!_stop)
+            {
+                bool on = false;
+                string err = "";
+                try
+                {
+                    var d = _device;
+                    if (d != null && d.Kind == LinkKind.Dongle)
+                    {
+                        var r = d.Online();
+                        on = r == true;
+                        if (!on) err = "2.4G 未连接（键盘可能休眠或不在 2.4G 模式）";
+                    }
+                }
+                catch (Exception ex) { err = ex.Message; }
+                bool changed = _rfOnline != on;
+                _rfOnline = on;
+                _online = on || (_device != null && _device.Kind == LinkKind.Wired);
+                if (err != "") LastError = err; else if (on) LastError = "";
+                if (changed) Raise();
+                Thread.Sleep(on ? 3000 : 2000);
+            }
+        }
+
         static bool IsDynamic(string e)
         {
             return e == "breathing" || e == "rainbow" || e == "wave" || e == "starlight";
@@ -366,12 +406,22 @@ namespace F75.Tray
                 Thread.Sleep(33);
                 try
                 {
-                    bool need;
-                    lock (_lock) need = _owner == "host" && _online && _on && IsDynamic(_effect);
-                    if (!need) continue;
-                    lock (_lock) _phase += 0.033 * (0.4 + _speed * 0.3);
-                    RenderDynamic();
-                    Push();
+                    bool needDyn, needKeep;
+                    lock (_lock)
+                    {
+                        needDyn = _owner == "host" && _online && _on && IsDynamic(_effect);
+                        needKeep = _owner == "host" && _online && _device != null && _device.Kind == LinkKind.Dongle;
+                    }
+                    if (needDyn)
+                    {
+                        lock (_lock) _phase += 0.1 * (0.4 + _speed * 0.3);
+                        RenderDynamic();
+                        Push();
+                    }
+                    else if (needKeep)
+                    {
+                        Push();   // 静态画面在无线下也必须持续重发
+                    }
                 }
                 catch (Exception ex) { LastError = ex.Message; Thread.Sleep(200); }
             }
@@ -387,13 +437,71 @@ namespace F75.Tray
                 lock (_ioLock)
                 {
                     if (_device == null) { LastError = "无设备"; return; }
-                    if (_device.Kind != LinkKind.Wired || _engine == null) { LastError = "当前链路不支持主机直推"; return; }
-                    if (!_engine.Running) _engine.Start();
-                    _engine.SetFrame(frame);
-                    FramesPushed++;
+                    if (_device.Kind == LinkKind.Wired)
+                    {
+                        if (_engine == null) { LastError = "直推引擎不可用"; return; }
+                        if (!_engine.Running) _engine.Start();
+                        _engine.SetFrame(frame);
+                        FramesPushed++;
+                        return;
+                    }
+                    if (_device.Kind == LinkKind.Dongle)
+                    {
+                        if (!_rfOnline) { LastError = "2.4G 未连接"; return; }
+                        long now = DateTime.UtcNow.Ticks;
+                        long minGap = TimeSpan.TicksPerSecond / Math.Max(1, WirelessFps);
+                        if (now - _lastWirelessTick < minGap) return;   // 限速，避免刷爆接收器
+                        _lastWirelessTick = now;
+                        var enc = EncodeWireless(frame);
+                        _device.Realtime(enc.Sub, enc.Data);
+                        FramesPushed++;
+                        LastError = "";
+                        return;
+                    }
+                    LastError = "未知链路";
                 }
             }
             catch (Exception ex) { LastError = ex.GetType().Name + ": " + ex.Message; }
+        }
+
+        struct WireFrame { public int Sub; public byte[] Data; }
+
+        /// 全键同色用 sub=2（3 字节）；否则按颜色分组 sub=1（RGB + 数量 + 灯号）
+        static WireFrame EncodeWireless(List<byte[]> frame)
+        {
+            bool uniform = true;
+            byte[] first = null;
+            foreach (var c in frame)
+            {
+                if (first == null) { first = c; continue; }
+                if (c[0] != first[0] || c[1] != first[1] || c[2] != first[2]) { uniform = false; break; }
+            }
+            if (uniform)
+            {
+                var f0 = first ?? new byte[] { 0, 0, 0 };
+                return new WireFrame { Sub = 2, Data = new byte[] { f0[0], f0[1], f0[2] } };
+            }
+            var groups = new Dictionary<int, List<byte>>();
+            for (int i = 0; i < frame.Count && i < 126; i++)
+            {
+                var c = frame[i];
+                int key = (c[0] << 16) | (c[1] << 8) | c[2];
+                if (!groups.ContainsKey(key)) groups[key] = new List<byte>();
+                groups[key].Add((byte)i);
+            }
+            var outb = new List<byte>();
+            foreach (var kv in groups)
+            {
+                var leds = kv.Value;
+                if (outb.Count + 4 + leds.Count > 200) continue;
+                outb.Add((byte)((kv.Key >> 16) & 0xFF));
+                outb.Add((byte)((kv.Key >> 8) & 0xFF));
+                outb.Add((byte)(kv.Key & 0xFF));
+                outb.Add((byte)leds.Count);
+                outb.AddRange(leds);
+            }
+            if (outb.Count == 0) return new WireFrame { Sub = 2, Data = new byte[] { 0, 0, 0 } };
+            return new WireFrame { Sub = 1, Data = outb.ToArray() };
         }
 
         void Raise()

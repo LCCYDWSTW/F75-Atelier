@@ -1,0 +1,31 @@
+F75QuickFlyout vis=True bounds={X=1075,Y=80,Width=410,Height=300} text=
+  TableLayoutPanel vis=True bounds={X=17,Y=14,Width=376,Height=272} text=
+    Panel vis=True bounds={X=0,Y=0,Width=376,Height=57} text=
+      Label vis=True bounds={X=0,Y=0,Width=137,Height=33} text=AULA F75
+      Label vis=True bounds={X=0,Y=32,Width=101,Height=20} text=○  键盘未连接
+      SwitchButton vis=True bounds={X=333,Y=8,Width=43,Height=26} text=
+    Panel vis=True bounds={X=0,Y=57,Width=376,Height=1} text=
+    Panel vis=True bounds={X=0,Y=58,Width=376,Height=65} text=
+      Label vis=True bounds={X=0,Y=12,Width=44,Height=23} text=亮度
+      Label vis=True bounds={X=336,Y=12,Width=40,Height=20} text=67%
+      SoftSlider vis=True bounds={X=0,Y=34,Width=376,Height=24} text=
+    Panel vis=True bounds={X=0,Y=123,Width=376,Height=70} text=
+      Label vis=True bounds={X=0,Y=1,Width=78,Height=23} text=灯光颜色
+      FlowLayoutPanel vis=True bounds={X=0,Y=28,Width=376,Height=37} text=
+        SwatchButton vis=True bounds={X=2,Y=2,Width=29,Height=29} text=
+        SwatchButton vis=True bounds={X=39,Y=2,Width=29,Height=29} text=
+        SwatchButton vis=True bounds={X=76,Y=2,Width=29,Height=29} text=
+        SwatchButton vis=True bounds={X=113,Y=2,Width=29,Height=29} text=
+        SwatchButton vis=True bounds={X=150,Y=2,Width=29,Height=29} text=
+        SwatchButton vis=True bounds={X=187,Y=2,Width=29,Height=29} text=
+        SwatchButton vis=True bounds={X=224,Y=2,Width=29,Height=29} text=
+    Panel vis=True bounds={X=0,Y=193,Width=376,Height=43} text=
+      Label vis=True bounds={X=0,Y=9,Width=44,Height=23} text=灯效
+      ComboBox vis=True bounds={X=240,Y=3,Width=136,Height=31} text=常亮
+    Panel vis=False bounds={X=0,Y=236,Width=376,Height=1} text=
+      Label vis=False bounds={X=0,Y=0,Width=44,Height=23} text=速度
+      Label vis=False bounds={X=343,Y=0,Width=33,Height=20} text=2/4
+      SoftSlider vis=False bounds={X=0,Y=21,Width=376,Height=24} text=
+    Panel vis=True bounds={X=0,Y=236,Width=376,Height=50} text=
+      Label vis=False bounds={X=0,Y=0,Width=294,Height=16} text=
+      Button vis=True bounds={X=0,Y=4,Width=376,Height=32} text=高级灯光设置  ›

@@ -44,7 +44,7 @@ public sealed class F75QuickFlyout : Form
         root.Controls.Add(new Panel{Dock=DockStyle.Fill,BackColor=Line,Margin=Padding.Empty},0,1);
         var br=Row();var bl=LabelOf("亮度",10,Ink);bl.Location=new Point(0,12);brightnessValue=LabelOf("67%",9,Muted);brightnessValue.Anchor=AnchorStyles.Right|AnchorStyles.Top;br.Controls.Add(bl);br.Controls.Add(brightnessValue);brightness=new SoftSlider(9){AccessibleName="亮度",Anchor=AnchorStyles.Left|AnchorStyles.Right|AnchorStyles.Top,Height=24};br.Controls.Add(brightness);br.Resize+=(_,_)=>{brightnessValue.Location=new Point(br.ClientSize.Width-brightnessValue.Width,12);brightness.SetBounds(0,34,br.ClientSize.Width,24);};brightness.ValueChanged+=(_,_)=>{if(!updating){brightnessValue.Text=$"{Math.Round(brightness.Value*100d/9)}%";Submit(new QuickPatch(Brightness:brightness.Value),false);}};root.Controls.Add(br,0,2);
         var cr=Row();var cl=LabelOf("灯光颜色",10,Ink);cl.Location=new Point(0,1);cr.Controls.Add(cl);var flow=new FlowLayoutPanel{Location=new Point(0,28),Height=37,Anchor=AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right,WrapContents=false,Margin=Padding.Empty,Padding=new Padding(2,2,0,0),BackColor=Bg};cr.Controls.Add(flow);cr.Resize+=(_,_)=>flow.Width=cr.ClientSize.Width;foreach(string c in Palette){var b=new SwatchButton(c){Size=new Size(29,29),Margin=new Padding(0,0,8,0),AccessibleName="颜色 "+c};swatches[c]=b;b.Click+=(_,_)=>Submit(new QuickPatch(On:true,Effect:"solid",Color:c,ClearPerKey:true),true);flow.Controls.Add(b);}custom=new SwatchButton(null){Size=new Size(29,29),Margin=Padding.Empty,AccessibleName="自定义颜色"};custom.Click+=(_,_)=>ChooseColor();flow.Controls.Add(custom);root.Controls.Add(cr,0,3);
-        var er=Row();var el=LabelOf("灯效",10,Ink);el.Location=new Point(0,9);er.Controls.Add(el);effect=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,DrawMode=DrawMode.OwnerDrawFixed,FlatStyle=FlatStyle.Flat,BackColor=Panel,ForeColor=Ink,Width=136,Height=31,IntegralHeight=false,DropDownHeight=155,ItemHeight=25,AccessibleName="灯效"};foreach(var m in Effects)effect.Items.Add(m.Label);effect.DrawItem+=(_,e)=>{if(e.Index<0)return;using var b=new SolidBrush((e.State&DrawItemState.Selected)!=0?Color.FromArgb(62,81,78):Panel);e.Graphics.FillRectangle(b,e.Bounds);TextRenderer.DrawText(e.Graphics,effect.Items[e.Index]?.ToString()??"",Font,e.Bounds,Ink,TextFormatFlags.Left|TextFormatFlags.VerticalCenter);};effect.SelectedIndexChanged+=(_,_)=>{if(!updating&&effect.SelectedIndex>=0){var id=Effects[effect.SelectedIndex].Id;SetSpeedVisible(id!="solid");Submit(new QuickPatch(On:true,Effect:id),true);}};er.Controls.Add(effect);er.Resize+=(_,_)=>effect.Location=new Point(er.ClientSize.Width-effect.Width,3);root.Controls.Add(er,0,4);
+        var er=Row();var el=LabelOf("灯效",10,Ink);el.Location=new Point(0,9);er.Controls.Add(el);effect=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,DrawMode=DrawMode.OwnerDrawFixed,FlatStyle=FlatStyle.Flat,BackColor=Panel,ForeColor=Ink,Width=136,Height=31,IntegralHeight=false,DropDownHeight=155,ItemHeight=25,AccessibleName="灯效"};foreach(var m in Effects)effect.Items.Add(m.Label);effect.DrawItem+=(_,e)=>{if(e.Index<0)return;bool sel=(e.State&DrawItemState.Selected)!=0;using var b=new SolidBrush(sel?Color.FromArgb(62,81,78):Panel);e.Graphics.FillRectangle(b,e.Bounds);var tx=e.Bounds;tx.X+=8;tx.Width-=8;TextRenderer.DrawText(e.Graphics,effect.Items[e.Index]?.ToString()??"",Font,tx,sel?Color.White:Ink,TextFormatFlags.Left|TextFormatFlags.VerticalCenter);};effect.SelectedIndexChanged+=(_,_)=>{if(!updating&&effect.SelectedIndex>=0){var id=Effects[effect.SelectedIndex].Id;SetSpeedVisible(id!="solid");Submit(new QuickPatch(On:true,Effect:id),true);}};er.Controls.Add(effect);er.Resize+=(_,_)=>effect.Location=new Point(er.ClientSize.Width-effect.Width,3);root.Controls.Add(er,0,4);
         speedPanel=Row();var sl=LabelOf("速度",10,Ink);sl.Location=new Point(0,0);speedPanel.Controls.Add(sl);speedValue=LabelOf("2/4",9,Muted);speedPanel.Controls.Add(speedValue);speed=new SoftSlider(4){AccessibleName="速度",Height=24};speedPanel.Controls.Add(speed);speedPanel.Resize+=(_,_)=>{speedValue.Location=new Point(speedPanel.ClientSize.Width-speedValue.Width,0);speed.SetBounds(0,21,speedPanel.ClientSize.Width,24);};speed.ValueChanged+=(_,_)=>{if(!updating){speedValue.Text=$"{speed.Value}/4";Submit(new QuickPatch(Speed:speed.Value),false);}};root.Controls.Add(speedPanel,0,5);
         var foot=Row();error=LabelOf("",8,Color.FromArgb(245,166,142));error.AutoEllipsis=true;error.AutoSize=false;error.SetBounds(0,0,294,16);error.Visible=false;foot.Controls.Add(error);var advanced=new Button{Text="高级灯光设置  ›",FlatStyle=FlatStyle.Flat,BackColor=Panel,ForeColor=Accent,TextAlign=ContentAlignment.MiddleLeft,Height=32,TabStop=true,AccessibleName="打开完整网页控制台"};advanced.FlatAppearance.BorderSize=0;advanced.Click+=(_,_)=>{controller.OpenWeb();Hide();};foot.Controls.Add(advanced);foot.Resize+=(_,_)=>advanced.SetBounds(0,error.Visible?18:4,foot.ClientSize.Width,32);root.Controls.Add(foot,0,6);
         debounce.Tick+=(_,_)=>{debounce.Stop();_ = FlushAsync();};controller.StateChanged+=Changed;Deactivate+=(_,_)=>{if(!dialogOpen&&!effect.DroppedDown)Hide();};KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Escape&&!effect.DroppedDown){Hide();e.Handled=true;}};RefreshState();
@@ -59,6 +59,29 @@ public sealed class F75QuickFlyout : Form
     static QuickPatch Merge(QuickPatch? a,QuickPatch b)=>new(b.On??a?.On,b.Brightness??a?.Brightness,b.Speed??a?.Speed,b.Effect??a?.Effect,b.Color??a?.Color,b.ClearPerKey||(a?.ClearPerKey??false));
     async Task FlushAsync(){if(applying||disposed)return;applying=true;try{while(pending!=null&&!disposed){var p=pending;pending=null;await controller.ApplyAsync(p);}}catch(Exception e){pending=null;if(!disposed){error.Text=e.Message;error.Visible=true;}}finally{applying=false;if(!disposed)RefreshState();}}
     void ChooseColor(){if(!controller.Snapshot.Online)return;dialogOpen=true;try{using var d=new ColorDialog{FullOpen=true,Color=ColorTranslator.FromHtml(controller.Snapshot.Color)};if(d.ShowDialog(this)==DialogResult.OK)Submit(new QuickPatch(On:true,Effect:"solid",Color:"#"+d.Color.R.ToString("X2")+d.Color.G.ToString("X2")+d.Color.B.ToString("X2"),ClearPerKey:true),true);}finally{dialogOpen=false;}}
+    /// 微调：按最后一个可见控件的底部收紧窗口高度，去掉底部多余留白
+    public void FitToContent()
+    {
+        if (root == null) return;
+        int bottom = LeafBottom(root, 0);
+        int w = ClientSize.Width;
+        int h = root.Top + bottom + Padding.Bottom;
+        if (h > 0 && h != ClientSize.Height) ClientSize = new Size(w, h);
+    }
+
+    static int LeafBottom(Control parent, int offsetY)
+    {
+        int max = 0;
+        foreach (Control c in parent.Controls)
+        {
+            if (!c.Visible) continue;
+            int top = offsetY + c.Top;
+            if (c.HasChildren) max = Math.Max(max, LeafBottom(c, top));
+            else max = Math.Max(max, top + c.Height);
+        }
+        return max;
+    }
+
     public void ShowAt(Point anchor){RefreshState();var work=Screen.FromPoint(anchor).WorkingArea;Location=new Point(Math.Max(work.Left,Math.Min(anchor.X-Width/2,work.Right-Width)),Math.Max(work.Top,Math.Min(anchor.Y-Height-8,work.Bottom-Height)));Show();Activate();}
     protected override void OnSizeChanged(EventArgs e){base.OnSizeChanged(e);if(Width>0&&Height>0){using var p=Round(new Rectangle(0,0,Width,Height),Math.Max(8,ScaleLogical(14)));var old=Region;Region=new Region(p);old?.Dispose();}}
     protected override void Dispose(bool disposing){if(disposing&&!disposed){disposed=true;controller.StateChanged-=Changed;debounce.Dispose();}base.Dispose(disposing);}

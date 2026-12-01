@@ -1,0 +1,44 @@
+﻿[
+    {
+        "step":  "red",
+        "request":  "{\"kind\":\"patch\",\"patch\":{\"on\":true,\"effect\":\"solid\",\"color\":\"#ff0000\",\"brightness\":9,\"clearPerKey\":true}}",
+        "response":  "{\"ok\":true,\"state\":{\"revision\":1,\"online\":true,\"link\":\"dongle\",\"owner\":\"host\",\"on\":true,\"brightness\":9,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ff0000\",\"perKey\":{},\"presets\":[],\"framesPushed\":1,\"lastError\":\"\"}}",
+        "diag":  "{\"gate\":true,\"device\":\"dongle\",\"online\":false,\"error\":\"2.4G 通道未通过验证，控制已禁用\",\"framesPushed\":14,\"engineRunning\":false,\"engineFrames\":0,\"state\":{\"revision\":1,\"online\":true,\"link\":\"dongle\",\"owner\":\"host\",\"on\":true,\"brightness\":9,\"speed\":2,\"effect\":\"solid\",\"color\":\"#ff0000\",\"perKey\":{},\"presets\":[],\"framesPushed\":14,\"lastError\":\"\"}}"
+    },
+    {
+        "step":  "green",
+        "request":  "{\"kind\":\"patch\",\"patch\":{\"color\":\"#00ff00\"}}",
+        "response":  "{\"ok\":true,\"state\":{\"revision\":2,\"online\":true,\"link\":\"dongle\",\"owner\":\"host\",\"on\":true,\"brightness\":9,\"speed\":2,\"effect\":\"solid\",\"color\":\"#00ff00\",\"perKey\":{},\"presets\":[],\"framesPushed\":16,\"lastError\":\"\"}}",
+        "diag":  "{\"gate\":true,\"device\":\"dongle\",\"online\":false,\"error\":\"2.4G 通道未通过验证，控制已禁用\",\"framesPushed\":29,\"engineRunning\":false,\"engineFrames\":0,\"state\":{\"revision\":2,\"online\":true,\"link\":\"dongle\",\"owner\":\"host\",\"on\":true,\"brightness\":9,\"speed\":2,\"effect\":\"solid\",\"color\":\"#00ff00\",\"perKey\":{},\"presets\":[],\"framesPushed\":29,\"lastError\":\"\"}}"
+    },
+    {
+        "step":  "blue",
+        "request":  "{\"kind\":\"patch\",\"patch\":{\"color\":\"#0000ff\"}}",
+        "response":  "{\"ok\":true,\"state\":{\"revision\":3,\"online\":true,\"link\":\"dongle\",\"owner\":\"host\",\"on\":true,\"brightness\":9,\"speed\":2,\"effect\":\"solid\",\"color\":\"#0000ff\",\"perKey\":{},\"presets\":[],\"framesPushed\":31,\"lastError\":\"\"}}",
+        "diag":  "{\"gate\":true,\"device\":\"dongle\",\"online\":false,\"error\":\"2.4G 通道未通过验证，控制已禁用\",\"framesPushed\":44,\"engineRunning\":false,\"engineFrames\":0,\"state\":{\"revision\":3,\"online\":true,\"link\":\"dongle\",\"owner\":\"host\",\"on\":true,\"brightness\":9,\"speed\":2,\"effect\":\"solid\",\"color\":\"#0000ff\",\"perKey\":{},\"presets\":[],\"framesPushed\":44,\"lastError\":\"\"}}"
+    },
+    {
+        "step":  "dim",
+        "request":  "{\"kind\":\"patch\",\"patch\":{\"brightness\":3}}",
+        "response":  "{\"ok\":true,\"state\":{\"revision\":4,\"online\":true,\"link\":\"dongle\",\"owner\":\"host\",\"on\":true,\"brightness\":3,\"speed\":2,\"effect\":\"solid\",\"color\":\"#0000ff\",\"perKey\":{},\"presets\":[],\"framesPushed\":45,\"lastError\":\"\"}}",
+        "diag":  "{\"gate\":true,\"device\":\"dongle\",\"online\":false,\"error\":\"2.4G 通道未通过验证，控制已禁用\",\"framesPushed\":56,\"engineRunning\":false,\"engineFrames\":0,\"state\":{\"revision\":4,\"online\":true,\"link\":\"dongle\",\"owner\":\"host\",\"on\":true,\"brightness\":3,\"speed\":2,\"effect\":\"solid\",\"color\":\"#0000ff\",\"perKey\":{},\"presets\":[],\"framesPushed\":56,\"lastError\":\"\"}}"
+    },
+    {
+        "step":  "single",
+        "request":  "{\"kind\":\"patch\",\"patch\":{\"perKey\":{\"0\":\"#ffffff\"},\"clearPerKey\":true}}",
+        "response":  "{\"ok\":true,\"state\":{\"revision\":5,\"online\":true,\"link\":\"dongle\",\"owner\":\"host\",\"on\":true,\"brightness\":3,\"speed\":2,\"effect\":\"solid\",\"color\":\"#0000ff\",\"perKey\":{\"0\":\"#ffffff\"},\"presets\":[],\"framesPushed\":58,\"lastError\":\"\"}}",
+        "diag":  "{\"gate\":true,\"device\":\"dongle\",\"online\":false,\"error\":\"2.4G 通道未通过验证，控制已禁用\",\"framesPushed\":71,\"engineRunning\":false,\"engineFrames\":0,\"state\":{\"revision\":5,\"online\":true,\"link\":\"dongle\",\"owner\":\"host\",\"on\":true,\"brightness\":3,\"speed\":2,\"effect\":\"solid\",\"color\":\"#0000ff\",\"perKey\":{\"0\":\"#ffffff\"},\"presets\":[],\"framesPushed\":71,\"lastError\":\"\"}}"
+    },
+    {
+        "step":  "off",
+        "request":  "{\"kind\":\"patch\",\"patch\":{\"on\":false}}",
+        "response":  "{\"ok\":true,\"state\":{\"revision\":6,\"online\":true,\"link\":\"dongle\",\"owner\":\"host\",\"on\":false,\"brightness\":3,\"speed\":2,\"effect\":\"solid\",\"color\":\"#0000ff\",\"perKey\":{\"0\":\"#ffffff\"},\"presets\":[],\"framesPushed\":73,\"lastError\":\"\"}}",
+        "diag":  "{\"gate\":true,\"device\":\"dongle\",\"online\":false,\"error\":\"2.4G 通道未通过验证，控制已禁用\",\"framesPushed\":93,\"engineRunning\":false,\"engineFrames\":0,\"state\":{\"revision\":6,\"online\":true,\"link\":\"dongle\",\"owner\":\"host\",\"on\":false,\"brightness\":3,\"speed\":2,\"effect\":\"solid\",\"color\":\"#0000ff\",\"perKey\":{\"0\":\"#ffffff\"},\"presets\":[],\"framesPushed\":93,\"lastError\":\"\"}}"
+    },
+    {
+        "step":  "release",
+        "request":  "{\"kind\":\"release\"}",
+        "response":  "{\"ok\":true,\"state\":{\"revision\":7,\"online\":true,\"link\":\"dongle\",\"owner\":\"firmware\",\"on\":false,\"brightness\":3,\"speed\":2,\"effect\":\"solid\",\"color\":\"#0000ff\",\"perKey\":{\"0\":\"#ffffff\"},\"presets\":[],\"framesPushed\":93,\"lastError\":\"\"}}",
+        "diag":  "{\"gate\":true,\"device\":\"dongle\",\"online\":false,\"error\":\"2.4G 通道未通过验证，控制已禁用\",\"framesPushed\":93,\"engineRunning\":false,\"engineFrames\":0,\"state\":{\"revision\":7,\"online\":true,\"link\":\"dongle\",\"owner\":\"firmware\",\"on\":false,\"brightness\":3,\"speed\":2,\"effect\":\"solid\",\"color\":\"#0000ff\",\"perKey\":{\"0\":\"#ffffff\"},\"presets\":[],\"framesPushed\":93,\"lastError\":\"\"}}"
+    }
+]
