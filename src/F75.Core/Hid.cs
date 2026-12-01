@@ -164,10 +164,29 @@ namespace F75.Core
                 throw new InvalidOperationException("HidD_SetFeature 失败（" + Marshal.GetLastWin32Error() + "）");
         }
 
+        IntPtr _readEvent, _writeEvent;
+        readonly object _ioGate = new object();
+
+        IntPtr EventFor(bool write)
+        {
+            lock (_ioGate)
+            {
+                if (write)
+                {
+                    if (_writeEvent == IntPtr.Zero) _writeEvent = Win32.CreateEvent(IntPtr.Zero, true, false, null);
+                    else Win32.ResetEvent(_writeEvent);
+                    return _writeEvent;
+                }
+                if (_readEvent == IntPtr.Zero) _readEvent = Win32.CreateEvent(IntPtr.Zero, true, false, null);
+                else Win32.ResetEvent(_readEvent);
+                return _readEvent;
+            }
+        }
+
         public int Write(byte[] data, int timeoutMs = 800)
         {
             var ov = new Win32.OVERLAPPED();
-            ov.hEvent = Win32.CreateEvent(IntPtr.Zero, true, false, null);
+            ov.hEvent = EventFor(true);
             try
             {
                 if (Win32.WriteFile(_handle, data, data.Length, out int written, ref ov)) return written;
@@ -183,14 +202,14 @@ namespace F75.Core
                     throw new InvalidOperationException("WriteFile 结题失败（" + Marshal.GetLastWin32Error() + "）");
                 return written;
             }
-            finally { Win32.CloseHandle(ov.hEvent); }
+            finally { }
         }
 
         public byte[] Read(int length, int timeoutMs = 800)
         {
             var buf = new byte[length];
             var ov = new Win32.OVERLAPPED();
-            ov.hEvent = Win32.CreateEvent(IntPtr.Zero, true, false, null);
+            ov.hEvent = EventFor(false);
             try
             {
                 if (!Win32.ReadFile(_handle, buf, length, out int read, ref ov))
@@ -211,12 +230,17 @@ namespace F75.Core
                 Array.Copy(buf, slice, read);
                 return slice;
             }
-            finally { Win32.CloseHandle(ov.hEvent); }
+            finally { }
         }
 
         public void Dispose()
         {
             if (_handle != IntPtr.Zero) { Win32.CloseHandle(_handle); _handle = IntPtr.Zero; }
+            lock (_ioGate)
+            {
+                if (_readEvent != IntPtr.Zero) { Win32.CloseHandle(_readEvent); _readEvent = IntPtr.Zero; }
+                if (_writeEvent != IntPtr.Zero) { Win32.CloseHandle(_writeEvent); _writeEvent = IntPtr.Zero; }
+            }
         }
     }
 }

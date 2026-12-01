@@ -7,9 +7,16 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>F75.Tray</AssemblyName>
     <RootNamespace>F75.Tray</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <AssemblyTitle>F75 Atelier</AssemblyTitle>
+    <Product>F75 Atelier</Product>
+    <Version>1.0.0</Version>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\F75.Core\F75.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="app.ico" />
   </ItemGroup>
   <ItemGroup>
     <None Include="wwwroot\**\*">

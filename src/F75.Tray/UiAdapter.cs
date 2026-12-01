@@ -34,6 +34,7 @@ namespace F75.Tray
         readonly Random _rnd = new Random(20261201);
         readonly double[] _twinkle = new double[Slots];
         readonly Dictionary<int, string> _perKey = new Dictionary<int, string>();
+        readonly Dictionary<int, string> _raw = new Dictionary<int, string>();
         readonly List<PresetEntry> _presets = new List<PresetEntry>();
 
         F75Device _device;
@@ -57,6 +58,9 @@ namespace F75.Tray
         Thread _rfPoll;
         long _lastWirelessTick;
         public int WirelessFps = 10;
+        public long WirelessPackets;      // 实际发出的 20 字节包数
+        public long LastWirelessMs;       // 上一帧无线发送耗时
+        public long DebugRawSlot = -1;    // 诊断用：当前是否在驱动非按键地址
         public string LastError = "";
         public int FramesPushed;
         public int Commands;
@@ -196,7 +200,7 @@ namespace F75.Tray
                     }
                     bool clear = false;
                     if (p.TryGetPropertyValue("clearPerKey", out var cpV) && cpV != null) clear = cpV.GetValue<bool>();
-                    if (clear) _perKey.Clear();
+                    if (clear) { _perKey.Clear(); _raw.Clear(); }
                     if (p.TryGetPropertyValue("perKey", out var pkV) && pkV is JsonObject pk)
                     {
                         foreach (var kv in pk)
@@ -215,6 +219,31 @@ namespace F75.Tray
                     LastError = "";
                 }
                 catch (Exception ex) { return Result.Fail("命令格式错误：" + ex.Message); }
+            }
+            Raise();
+            return Result.Good();
+        }
+
+        /// 诊断专用：直接点亮任意物理地址（0..125），用于竖条灯 A/B 与逐键定位。
+        /// 不经过 80 键白名单，但同样只发临时帧，不写板载。
+        public Result RawFrame(IList<int> ids, string color, bool clear)
+        {
+            string c = NormalizeColor(color);
+            if (c == null) return Result.Fail("颜色必须是 #rrggbb");
+            lock (_lock)
+            {
+                if (!_online) return Result.Fail("键盘未连接，命令未发送");
+                if (clear) _raw.Clear();
+                foreach (int id in ids)
+                {
+                    if (id < 0 || id >= Slots) return Result.Fail("地址超出 0..125：" + id);
+                    _raw[id] = c;
+                }
+                _on = true;
+                _owner = "host";
+                _revision++;
+                RenderStatic();
+                Push();
             }
             Raise();
             return Result.Good();
@@ -296,6 +325,9 @@ namespace F75.Tray
                       .Append("\",\"settings\":").Append(p.SettingsJson).Append('}');
                 }
                 sb.Append("],\"framesPushed\":").Append(FramesPushed);
+                sb.Append(",\"wirelessPackets\":").Append(WirelessPackets);
+                sb.Append(",\"lastWirelessMs\":").Append(LastWirelessMs);
+                sb.Append(",\"rfOnline\":").Append(_rfOnline ? "true" : "false");
                 sb.Append(",\"lastError\":\"").Append(Esc(LastError)).Append("\"");
                 sb.Append('}');
                 return sb.ToString();
@@ -317,11 +349,15 @@ namespace F75.Tray
                     if (_perKey.TryGetValue(id, out var hex)) _frame[id] = Scale(ParseRgb(hex), k);
                     else _frame[id] = new byte[] { baseC[0], baseC[1], baseC[2] };
                 }
+                foreach (var kv in _raw)
+                    if (kv.Key >= 0 && kv.Key < Slots) _frame[kv.Key] = Scale(ParseRgb(kv.Value), k);
             }
         }
 
         void RenderDynamic()
         {
+            // 动态效果只作用于 80 个按键地址，诊断地址保持手动值
+
             double k = _on ? _brightness / 9.0 : 0;
             var baseC = ParseRgb(_color);
             lock (_frame)
@@ -365,6 +401,8 @@ namespace F75.Tray
                     }
                     _frame[id] = c;
                 }
+                foreach (var kv in _raw)
+                    if (kv.Key >= 0 && kv.Key < Slots) _frame[kv.Key] = Scale(ParseRgb(kv.Value), k);
             }
         }
 
@@ -450,10 +488,16 @@ namespace F75.Tray
                         if (!_rfOnline) { LastError = "2.4G 未连接"; return; }
                         long now = DateTime.UtcNow.Ticks;
                         long minGap = TimeSpan.TicksPerSecond / Math.Max(1, WirelessFps);
-                        if (now - _lastWirelessTick < minGap) return;   // 限速，避免刷爆接收器
-                        _lastWirelessTick = now;
+                        if (now - _lastWirelessTick < minGap) return;
                         var enc = EncodeWireless(frame);
+                        var sw = System.Diagnostics.Stopwatch.StartNew();
                         _device.Realtime(enc.Sub, enc.Data);
+                        sw.Stop();
+                        LastWirelessMs = sw.ElapsedMilliseconds;
+                        WirelessPackets += (enc.Data.Length + 13) / 14;
+                        // 自适应：如果一帧发了很久，就按实际耗时排下一帧，避免堆积
+                        long next = Math.Max(minGap, sw.Elapsed.Ticks + TimeSpan.TicksPerMillisecond * 15);
+                        _lastWirelessTick = now + (next - minGap);
                         FramesPushed++;
                         LastError = "";
                         return;
@@ -489,11 +533,11 @@ namespace F75.Tray
                 if (!groups.ContainsKey(key)) groups[key] = new List<byte>();
                 groups[key].Add((byte)i);
             }
+            // 覆盖全部 126 槽：不同颜色的灯全部列出来，避免旧颜色残留
             var outb = new List<byte>();
             foreach (var kv in groups)
             {
                 var leds = kv.Value;
-                if (outb.Count + 4 + leds.Count > 200) continue;
                 outb.Add((byte)((kv.Key >> 16) & 0xFF));
                 outb.Add((byte)((kv.Key >> 8) & 0xFF));
                 outb.Add((byte)(kv.Key & 0xFF));

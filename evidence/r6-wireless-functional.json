@@ -1,0 +1,32 @@
+﻿[
+    {
+        "test":  "80-distinct-colors",
+        "ok":  true,
+        "detail":  "frames=218 pkts= lastMs="
+    },
+    {
+        "test":  "gradient",
+        "ok":  false,
+        "detail":  ""
+    },
+    {
+        "test":  "random",
+        "ok":  true,
+        "detail":  ""
+    },
+    {
+        "test":  "dynamic-rainbow",
+        "ok":  true,
+        "detail":  "frames/20s=98 =\u003e 4.9 fps, pkts=, lastMs="
+    },
+    {
+        "test":  "off",
+        "ok":  true,
+        "detail":  ""
+    },
+    {
+        "test":  "release",
+        "ok":  true,
+        "detail":  ""
+    }
+]

@@ -263,7 +263,7 @@ namespace F75.Tray
 
             _icon = new NotifyIcon
             {
-                Icon = SystemIcons.Application,
+                Icon = LoadAppIcon(),
                 Text = "F75 Atelier",
                 Visible = true,
                 ContextMenuStrip = menu
@@ -351,6 +351,17 @@ namespace F75.Tray
                 }
                 catch (Exception) { Thread.Sleep(3000); }
             }
+        }
+
+        static Icon LoadAppIcon()
+        {
+            try
+            {
+                var ic = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+                if (ic != null) return ic;
+            }
+            catch (Exception) { }
+            return SystemIcons.Application;
         }
 
         static void ShowSettings()
@@ -577,13 +588,25 @@ namespace F75.Tray
                     patch["color"] = root["color"]?.GetValue<string>();
                     patch["clearPerKey"] = true;
                 }
-                else if (kind == "off") { patch["on"] = false; }
+                else if (kind == "off") { patch["on"] = false; patch["clearPerKey"] = true; }
                 else if (kind == "led")
                 {
                     int led = root["led"]?.GetValue<int>() ?? -1;
-                    var pk = new JsonObject();
-                    pk[led.ToString()] = root["color"]?.GetValue<string>();
-                    patch["on"] = true; patch["effect"] = "solid"; patch["clearPerKey"] = true; patch["perKey"] = pk;
+                    string lc = root["color"]?.GetValue<string>() ?? "#ffffff";
+                    var rr = _adapter.RawFrame(new[] { led }, lc, true);
+                    if (!rr.Ok) { FailJson(res, rr.Error); return; }
+                    Write(res, "{\"ok\":true,\"frames\":" + _adapter.FramesPushed + "}", "application/json");
+                    return;
+                }
+                else if (kind == "raw")
+                {
+                    var ids = new List<int>();
+                    var arr = root["leds"] as JsonArray;
+                    if (arr != null) foreach (var it in arr) ids.Add(it.GetValue<int>());
+                    var rr = _adapter.RawFrame(ids, root["color"]?.GetValue<string>() ?? "#ffffff", true);
+                    if (!rr.Ok) { FailJson(res, rr.Error); return; }
+                    Write(res, "{\"ok\":true,\"frames\":" + _adapter.FramesPushed + "}", "application/json");
+                    return;
                 }
                 else if (kind == "mode")
                 {

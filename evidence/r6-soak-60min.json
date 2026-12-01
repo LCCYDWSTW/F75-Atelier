@@ -1,0 +1,80 @@
+﻿[
+    {
+        "phase":  "idle",
+        "uptimeMin":  1.1,
+        "wsMB":  58.1,
+        "privateMB":  13.7,
+        "handles":  386,
+        "threads":  16,
+        "cpuPct":  0.003,
+        "online":  true,
+        "frames":  258,
+        "pkts":  2580,
+        "lastMs":  157
+    },
+    {
+        "phase":  "idle",
+        "uptimeMin":  1.6,
+        "wsMB":  58.3,
+        "privateMB":  14,
+        "handles":  395,
+        "threads":  16,
+        "cpuPct":  0.02,
+        "online":  true,
+        "frames":  406,
+        "pkts":  4060,
+        "lastMs":  153
+    },
+    {
+        "phase":  "idle",
+        "uptimeMin":  2.1,
+        "wsMB":  58.5,
+        "privateMB":  14.1,
+        "handles":  398,
+        "threads":  15,
+        "cpuPct":  0.059,
+        "online":  true,
+        "frames":  553,
+        "pkts":  5530,
+        "lastMs":  157
+    },
+    {
+        "phase":  "idle",
+        "uptimeMin":  2.6,
+        "wsMB":  55.9,
+        "privateMB":  14.1,
+        "handles":  398,
+        "threads":  13,
+        "cpuPct":  0.029,
+        "online":  true,
+        "frames":  699,
+        "pkts":  6990,
+        "lastMs":  157
+    },
+    {
+        "phase":  "idle",
+        "uptimeMin":  3.1,
+        "wsMB":  56.8,
+        "privateMB":  14.9,
+        "handles":  404,
+        "threads":  13,
+        "cpuPct":  0.01,
+        "online":  true,
+        "frames":  845,
+        "pkts":  8450,
+        "lastMs":  154
+    },
+    {
+        "phase":  "idle",
+        "uptimeMin":  3.6,
+        "wsMB":  57.9,
+        "privateMB":  16.2,
+        "handles":  411,
+        "threads":  15,
+        "cpuPct":  0.036,
+        "online":  true,
+        "frames":  910,
+        "pkts":  9100,
+        "lastMs":  155
+    }
+]
