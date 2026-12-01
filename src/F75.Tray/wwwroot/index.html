@@ -59,6 +59,16 @@ input[type=color]{width:52px;height:38px;border:1px solid #d7ded5;border-radius:
   </section>
 
   <section class="card">
+    <h2>本地预设（只存本机文件，不写键盘）</h2>
+    <div class="row">
+      <input id="presetName" placeholder="预设名，例如 夜间低亮" style="flex:1;padding:8px 10px;border:1px solid #d7ded5;border-radius:9px">
+      <button onclick="savePreset()">保存当前预览色</button>
+      <button onclick="loadPresets()">刷新列表</button>
+    </div>
+    <div id="presets" class="muted" style="margin-top:8px">（尚未加载）</div>
+  </section>
+
+  <section class="card">
     <h2>说明</h2>
     <p class="muted">
       本面板由托盘程序内置的本地服务器提供，只监听 127.0.0.1，带一次性令牌。<br>
@@ -72,6 +82,25 @@ function q(p){ return fetch(p + (p.includes('?') ? '&' : '?') + 't=' + TOKEN).th
 function setColor(c){ document.getElementById('color').value = c; }
 function preview(led){ q('/api/preview?c=' + document.getElementById('color').value.slice(1) + '&led=' + led).then(refresh); }
 function off(){ q('/api/off').then(refresh); }
+function savePreset(){
+  const name = document.getElementById('presetName').value || ('预设 ' + new Date().toLocaleTimeString());
+  const color = document.getElementById('color').value;
+  fetch('/api/presets?t=' + TOKEN).then(r => r.json()).then(list => {
+    list = Array.isArray(list) ? list : [];
+    list.push({ name: name, color: color, at: new Date().toISOString() });
+    return fetch('/api/presets?t=' + TOKEN, { method: 'POST', body: JSON.stringify(list) });
+  }).then(() => loadPresets());
+}
+function loadPresets(){
+  fetch('/api/presets?t=' + TOKEN).then(r => r.json()).then(list => {
+    const box = document.getElementById('presets');
+    if (!Array.isArray(list) || !list.length){ box.textContent = '（还没有预设）'; return; }
+    box.innerHTML = list.map(p => '<div style="display:flex;gap:8px;align-items:center;margin:3px 0">' +
+      '<span style="width:16px;height:16px;border-radius:4px;border:1px solid #00000020;background:' + p.color + '"></span>' +
+      '<span>' + (p.name || '') + ' · ' + p.color + '</span>' +
+      '<button onclick="setColor(\'' + p.color + '\');preview(-1)">预览</button></div>').join('');
+  }).catch(() => { document.getElementById('presets').textContent = '（读取失败）'; });
+}
 function refresh(){
   q('/api/state').then(s => {
     const link = document.getElementById('link');
@@ -85,10 +114,11 @@ function refresh(){
       '<b>速度</b><span>' + (s.speed ?? '-') + ' / 4</span>' +
       '<b>旋钮功能</b><span>' + (s.knob === 0 ? '灯光' : s.knob === 1 ? '音量' : '-') + '</span>' +
       '<b>休眠</b><span>' + (s.sleep || '-') + '</span>';
-    document.getElementById('err').textContent = s.readError || '';
+    document.getElementById('err').textContent = (s.stale ? '（缓存数据，正在刷新）' : '') + (s.error || s.readError || '');
   }).catch(e => { document.getElementById('err').textContent = '无法连接本地服务：' + e; });
 }
 refresh();
+loadPresets();
 setInterval(refresh, 4000);
 </script>
 </html>

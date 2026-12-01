@@ -96,6 +96,7 @@ class Session:
 
     # ---------------- 写
     def write_led(self, block):
+        f75proto.WriteGuard.require('写入灯光配置块')
         if len(block) != 128:
             raise ValueError('灯光块必须 128 字节')
         self.link.write_block(0x04, bytes(block))
@@ -106,6 +107,7 @@ class Session:
         raise RuntimeError('R1.1 起禁止写入调色板：未经用户明确同意不做持久化写入')
 
     def write_colors(self, data):
+        f75proto.WriteGuard.require('写入单键配色块')
         if self.link.kind != 'dongle':
             raise OSError('单键配色块仅在 2.4G 通道验证，有线未验证，已拒绝写入')
         self.link.write_block(0x02, bytes(data))

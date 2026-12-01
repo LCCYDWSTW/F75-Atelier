@@ -34,6 +34,8 @@ OFF_COLOR_MODE = 0x0C  # 1=按调色板/多彩，3=固件默认
 COLORS_N = 126         # 单键配色表灯位数（平面布局：126 红 + 126 绿 + 126 蓝）
 COLORS_SIZE = COLORS_N * 3
 BRIGHT_CAP = 9
+# 块选择器（请求帧 payload[3]）：取错不报错，只会安静返回另一块内容或全零
+BLOCK_SELECTOR = {0x84: 0x01, 0x86: 0x01, 0x8A: 0x00, 0x83: 0x01, 0x82: 0x00}
 LEVEL_MAX = 4
 SLOT_BASE = 0x3A
 PAL_BASE = 21
@@ -109,6 +111,41 @@ def decode_palette(b):
         out[mode] = {'name': name, 'colors': cols}
     return out
 
+class WriteGuard:
+    """持久化写入的唯一入口闸门：默认关闭，必须显式授权并带原因，到期自动关闭。"""
+    _authorized = False
+    _expiry = 0.0
+    _reason = ''
+
+    @classmethod
+    def is_authorized(cls):
+        if not cls._authorized:
+            return False
+        if time.time() > cls._expiry:
+            cls._authorized = False
+            cls._reason = ''
+            return False
+        return True
+
+    @classmethod
+    def authorize(cls, reason, seconds=30):
+        if not reason or not reason.strip():
+            raise ValueError('必须记录授权原因')
+        cls._authorized = True
+        cls._expiry = time.time() + seconds
+        cls._reason = reason
+
+    @classmethod
+    def revoke(cls):
+        cls._authorized = False
+        cls._reason = ''
+
+    @classmethod
+    def require(cls, what):
+        if not cls.is_authorized():
+            raise PermissionError('持久化写入被核心层拒绝（未授权）：%s' % what)
+
+
 class WiredLink:
     """有线 258a:010c，feature report 6，520 字节。GET 命令带 0x80 位。"""
 
@@ -117,11 +154,12 @@ class WiredLink:
         self.kind = 'wired'
         self.kind_name = 'USB 有线'
 
-    def _xfer(self, cmd, size, data=None):
+    def _xfer(self, cmd, size, data=None, address=None, sub=0):
         req = bytearray(520)
         req[0] = 6
         req[1] = cmd
-        req[4] = 1
+        req[2] = sub
+        req[4] = BLOCK_SELECTOR.get(cmd, 1) if address is None else address
         req[6] = size & 0xFF
         req[7] = (size >> 8) & 0xFF
         if data:

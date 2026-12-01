@@ -1,0 +1,100 @@
+{
+ "time": "2026-12-01T15:39:10",
+ "rounds": [
+  {
+   "i": 0,
+   "online": 0,
+   "led": {
+    "replies": 0,
+    "ms": 2818,
+    "first": []
+   },
+   "colors": {
+    "replies": 0,
+    "ms": 2816,
+    "first": []
+   },
+   "battery": {
+    "replies": 0,
+    "ms": 2816,
+    "first": []
+   }
+  },
+  {
+   "i": 1,
+   "online": 0,
+   "led": {
+    "replies": 0,
+    "ms": 2817,
+    "first": []
+   },
+   "colors": {
+    "replies": 0,
+    "ms": 2818,
+    "first": []
+   },
+   "battery": {
+    "replies": 0,
+    "ms": 2818,
+    "first": []
+   }
+  },
+  {
+   "i": 2,
+   "online": 0,
+   "led": {
+    "replies": 0,
+    "ms": 2817,
+    "first": []
+   },
+   "colors": {
+    "replies": 0,
+    "ms": 2816,
+    "first": []
+   },
+   "battery": {
+    "replies": 0,
+    "ms": 2819,
+    "first": []
+   }
+  },
+  {
+   "i": 3,
+   "online": 0,
+   "led": {
+    "replies": 0,
+    "ms": 2817,
+    "first": []
+   },
+   "colors": {
+    "replies": 0,
+    "ms": 2820,
+    "first": []
+   },
+   "battery": {
+    "replies": 0,
+    "ms": 2820,
+    "first": []
+   }
+  },
+  {
+   "i": 4,
+   "online": 0,
+   "led": {
+    "replies": 0,
+    "ms": 2816,
+    "first": []
+   },
+   "colors": {
+    "replies": 0,
+    "ms": 2817,
+    "first": []
+   },
+   "battery": {
+    "replies": 0,
+    "ms": 2818,
+    "first": []
+   }
+  }
+ ]
+}

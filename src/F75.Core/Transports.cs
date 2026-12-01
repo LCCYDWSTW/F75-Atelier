@@ -27,38 +27,19 @@ namespace F75.Core
 
         public WiredTransport(HidDevice dev) { _dev = dev; }
 
-        byte[] Request(byte cmd, int size, byte[] data = null, byte address = 0x01, byte sub = 0)
+        byte[] Transfer(byte cmd, int size, byte[] data = null, int address = -1, byte sub = 0)
         {
-            var req = new byte[520];
-            req[0] = F75Proto.ReportId;
-            req[1] = cmd;
-            req[2] = sub;          // 层号（矩阵用）
-            req[3] = 0;
-            req[4] = address;      // 块选择器：0x01 对所有已知块都正确
-            req[5] = 0;
-            req[6] = (byte)(size & 0xFF);
-            req[7] = (byte)((size >> 8) & 0xFF);
-            if (data != null) Array.Copy(data, 0, req, 8, Math.Min(data.Length, 519));
-            return req;
-        }
-
-        byte[] Transfer(byte cmd, int size, byte[] data = null, byte address = 0x01, byte sub = 0)
-        {
-            _dev.SetFeature(Request(cmd, size, data, address, sub));
+            byte sel = address >= 0 ? (byte)address : BlockSelector.ForCommand(cmd);
+            var req = WireFormat.BuildRequest(cmd, size, data, sel, sub);
+            _dev.SetFeature(req);
             Thread.Sleep(150);       // 设备准备应答约需 100~150 ms
             for (int attempt = 0; attempt < 5; attempt++)
             {
                 byte[] resp;
                 try { resp = _dev.GetFeature(520, F75Proto.ReportId); }
                 catch (InvalidOperationException) { Thread.Sleep(100); continue; }
-                if (resp != null && resp[0] == F75Proto.ReportId && resp[1] == cmd)
-                {
-                    int n = resp[6] | (resp[7] << 8);
-                    if (n < 0 || n > 512) n = 512;
-                    var result = new byte[n];
-                    Array.Copy(resp, 8, result, 0, Math.Min(n, 512));
-                    return result;
-                }
+                var reply = WireFormat.Parse(resp, cmd);
+                if (reply.Ok) return reply.Data;
                 Thread.Sleep(100);
             }
             throw new TimeoutException("有线应答超时 cmd=0x" + cmd.ToString("x2"));
@@ -66,7 +47,7 @@ namespace F75.Core
 
         public byte[] ReadLed() { return Transfer(F75Proto.WReadLed, 128); }
         public byte[] ReadColors() { return Transfer(F75Proto.WReadColors, 378); }
-        public byte[] ReadMatrix(int layer) { return Transfer(F75Proto.WReadMatrix, 512, null, 1, (byte)layer); }
+        public byte[] ReadMatrix(int layer) { return Transfer(F75Proto.WReadMatrix, 512, null, -1, (byte)layer); }
 
         /// 调色板：连续三次一致才算可信（写入后短时间会返回随机数据）。
         public byte[] ReadPalette()

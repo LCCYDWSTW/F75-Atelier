@@ -19,6 +19,7 @@ class Program
                 case "model": return Model();
                 case "scan": return Scan(args);
                 case "backup": return Backup();
+                case "bench": return Bench(args);
                 default:
                     Console.WriteLine("用法: F75.Cli [list|diag|model|scan <from> <to> <秒>|backup]");
                     return 1;
@@ -109,6 +110,32 @@ class Program
             finally { engine.Stop(); }
         }
         return 0;
+    }
+
+    static int Bench(string[] args)
+    {
+        int target = args.Length > 1 ? int.Parse(args[1]) : 30;
+        int seconds = args.Length > 2 ? int.Parse(args[2]) : 10;
+        using (var dev = F75Device.Connect(LinkKind.Wired))
+        {
+            var engine = dev.NewDirect();
+            engine.Start();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            int last = 0;
+            while (sw.Elapsed.TotalSeconds < seconds)
+            {
+                engine.SetOnly(0, 255, 255, 255);
+                last = engine.FramesSent;
+                System.Threading.Thread.Sleep(Math.Max(1, 1000 / target));
+            }
+            int frames = engine.FramesSent;
+            engine.SetOnly(-1, 0, 0, 0);
+            System.Threading.Thread.Sleep(200);
+            engine.Stop();
+            double actual = frames / sw.Elapsed.TotalSeconds;
+            Console.WriteLine("目标 " + target + " FPS，实测 " + actual.ToString("0.0") + " FPS（" + frames + " 帧 / " + sw.Elapsed.TotalSeconds.ToString("0.0") + " 秒）");
+            return 0;
+        }
     }
 
     static int Backup()

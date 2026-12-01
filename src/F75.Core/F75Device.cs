@@ -176,6 +176,32 @@ namespace F75.Core
         }
 
         public LedBlock ReadLed() { lock (_sync) return new LedBlock(Transport.ReadLed()); }
+
+        /// 生成状态快照（供 UI/HTTP 缓存）。离线或超时不抛异常，只记录到 Error。
+        public StateSnapshot Snapshot(int timeoutMs = 2500)
+        {
+            var s = new StateSnapshot { TakenAt = DateTime.UtcNow, Connected = true, Link = Transport.Kind };
+            try
+            {
+                if (Kind == LinkKind.Dongle && Online() == false)
+                {
+                    s.Error = "键盘在 2.4G 上休眠（按任意键唤醒）";
+                    return s;
+                }
+                var led = ReadLed();
+                s.Mode = led.Mode;
+                s.ModeName = led.ModeName;
+                s.Brightness = led.Brightness(led.Mode);
+                s.Speed = led.SpeedValue(led.Mode);
+                s.Knob = led.Knob;
+                s.Sleep = led.SleepText;
+            }
+            catch (Exception ex)
+            {
+                s.Error = ex.Message;
+            }
+            return s;
+        }
         public byte[] ReadColors() { lock (_sync) return Transport.ReadColors(); }
         public byte[] ReadPalette() { lock (_sync) return Transport.ReadPalette(); }
         public bool? Online() { lock (_sync) return Transport.Online(); }

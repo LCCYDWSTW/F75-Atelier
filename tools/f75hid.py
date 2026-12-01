@@ -132,9 +132,10 @@ def enumerate_hid():
 
 
 class HidDevice:
-    def __init__(self, path):
+    def __init__(self, path, write=True):
         self.path = path
-        self.handle = kernel32.CreateFileW(path, GENERIC_READ | GENERIC_WRITE,
+        access = (GENERIC_READ | GENERIC_WRITE) if write else GENERIC_READ
+        self.handle = kernel32.CreateFileW(path, access,
                                            FILE_SHARE_READ | FILE_SHARE_WRITE,
                                            None, OPEN_EXISTING, 0, None)
         if not self.handle or self.handle == w.HANDLE(-1).value:
@@ -214,11 +215,12 @@ kernel32.ResetEvent.argtypes = [w.HANDLE]
 
 class OverlappedHid:
     """重叠 I/O 版本：解决 2.4G vendor 接口上 WriteFile/ReadFile 永久阻塞的问题。
-    设备必须用 FILE_FLAG_OVERLAPPED 打开。"""
+    设备必须用 FILE_FLAG_OVERLAPPED 打开。write=False 时只读打开（键盘接口不允许写）。"""
 
-    def __init__(self, path):
+    def __init__(self, path, write=True):
         self.path = path
-        self.handle = kernel32.CreateFileW(path, GENERIC_READ | GENERIC_WRITE,
+        access = (GENERIC_READ | GENERIC_WRITE) if write else GENERIC_READ
+        self.handle = kernel32.CreateFileW(path, access,
                                            FILE_SHARE_READ | FILE_SHARE_WRITE,
                                            None, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, None)
         if not self.handle or self.handle == w.HANDLE(-1).value:

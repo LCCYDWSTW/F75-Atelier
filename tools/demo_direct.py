@@ -42,9 +42,8 @@ def main(seq):
     finally:
         d.stop()
         time.sleep(0.3)
-        # 恢复：重写原灯光块，确保键盘回到原灯效
-        s.write_led(led_before)
-        print('已重写原灯光块，键盘回到原灯效')
+        # R2 起不再写回配置：直推是临时画面，停发即回落；持久化写入需显式授权
+        print('已停止直推（未写入任何配置）')
         s.close()
 
 if __name__ == '__main__':
