@@ -5,3 +5,5 @@ __pycache__/
 tools/_dbg.py
 __pycache__/*.pyc
 research/_raw/
+src/**/bin/
+src/**/obj/

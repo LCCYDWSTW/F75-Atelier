@@ -75,7 +75,7 @@ class Session:
 
     # ---------------- 读
     def read_led(self):
-        return self.link.read_block(0x04, 128)
+        return self.link.read_led()
 
     def read_palette(self):
         """调色板：连续 3 次一致才认为可信；否则抛出，调用方必须降级。"""
@@ -84,7 +84,7 @@ class Session:
             if not ok:
                 raise OSError('调色板读取不稳定（已知：写入后短时间会出现随机数据），本次视为不可用')
             return data
-        return self.link.read_block(0x49, 512)
+        return self.link.read_palette()
 
     def read_colors(self):
         """单键配色块：有线 0x86/378B，2.4G 0x42/384B。"""

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>F75.Core</AssemblyName>
+    <RootNamespace>F75.Core</RootNamespace>
+  </PropertyGroup>
+</Project>

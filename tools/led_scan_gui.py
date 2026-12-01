@@ -267,18 +267,20 @@ class App:
         ttk.Button(stim, text='全部熄灭', command=self.strip_off).pack(side='left', padx=3)
 
         self.strip_q = [
-            ('q1', '点亮地址 6 时，Esc 与 F1 之间的竖条有没有亮？'),
-            ('q2', '亮的方式：整条一起亮，还是只有其中一段？'),
-            ('q3', '竖条亮的同时，Esc 键或 F1 键有没有也亮？'),
-            ('q4', '竖条显示的颜色是否就是在测试里发的颜色（白/红）？'),
-            ('q5', '从 100% 白切到 20% 白，竖条亮度有明显变化吗？'),
-            ('q6', '停止直推（全部熄灭）后，竖条是否回到原来的状态（例如电量显示）？'),
-            ('q7', '现在键盘是否在充电？充电时竖条是否被充电动画接管（本程序发了白色也不听）？'),
-            ('q8', '按 Fn + 左 Shift，竖条灯效是否变化？（固件指示灯效）'),
-            ('q9', '按 Fn + PgUp 切换灯效，竖条是否跟着变？'),
-            ('q10', '拔插充电线时，竖条有没有闪烁或变化？'),
+            ('q1', '点亮地址 6 时，Esc 与 F1 之间的竖条有没有亮？', [('yes', '亮了'), ('no', '没亮'), ('na', '没看清')]),
+            ('q2', '如果亮了，亮的方式是？', [('full', '整条一起亮'), ('part', '只有其中一段'), ('none', '没有亮')]),
+            ('q3', '竖条亮的同时，Esc 键或 F1 键有没有也亮？', [('yes', '也亮了'), ('no', '没亮'), ('na', '没看清')]),
+            ('q4', '竖条显示的颜色是否就是我们发的颜色（白/红）？', [('yes', '是'), ('no', '不是'), ('na', '不确定')]),
+            ('q5', '从 100% 白切到 20% 白，竖条亮度有明显变化吗？', [('yes', '明显变暗'), ('no', '没变化'), ('na', '不确定')]),
+            ('q6', '停止直推（全部熄灭）后，竖条是否回到原来的状态（例如电量显示）？', [('yes', '回到原状态'), ('no', '仍保持测试画面'), ('na', '不确定')]),
+            ('q7', '现在键盘是否在充电？充电时竖条是否不看我们的白色、自己动画？', [('yes', '在充电，且未被我们控制'), ('no', '不在充电'), ('na', '不确定')]),
+            ('q8', '按 Fn + 左 Shift，竖条灯效是否变化？', [('yes', '有变化'), ('no', '没变化'), ('na', '按了没反应/不确定')]),
+            ('q9', '按 Fn + PgUp 切换灯效，竖条是否跟着变？', [('yes', '跟着变'), ('no', '不跟着变'), ('na', '不确定')]),
+            ('q10', '拔插充电线时，竖条有没有闪烁或变化？', [('yes', '有'), ('no', '没有'), ('na', '没试')]),
         ]
         self.strip_answers = {}
+        for qid, text in []:
+            pass
         area = ttk.Frame(f)
         area.pack(fill='both', expand=True, pady=6)
         canvas = tk.Canvas(area, bg='#ffffff', highlightthickness=1, highlightbackground='#cfd6cc')
@@ -290,16 +292,51 @@ class App:
         canvas.pack(side='left', fill='both', expand=True)
         sb.pack(side='right', fill='y')
 
-        for qid, text in self.strip_q:
-            row = ttk.Frame(inner, padding=(4, 4))
+        for qid, text, opts in self.strip_q:
+            row = ttk.Frame(inner, padding=(4, 5))
             row.pack(fill='x')
             ttk.Label(row, text=text, wraplength=560, font=FONT, justify='left').pack(anchor='w')
             btns = ttk.Frame(row)
             btns.pack(anchor='w', pady=2)
-            for val, label in (('yes', '是'), ('no', '否'), ('na', '不确定/不适用')):
-                ttk.Button(btns, text=label, width=14,
-                           command=lambda q=qid, v=val, t=text: self.strip_answer(q, v, t)).pack(side='left', padx=3)
+            for val, label in opts:
+                ttk.Button(btns, text=label,
+                           command=lambda q=qid, v=val, t=text, o=opts: self.strip_answer(q, v, t, o)).pack(side='left', padx=3)
+
+        ab = ttk.LabelFrame(inner, text='A/B 闪烁复测（判断竖条是否真被软件控制）', padding=8)
+        ab.pack(fill='x', pady=8)
+        ttk.Label(ab, text='点下面按钮后，程序会让地址 6 每 1.2 秒在「白」与「全灭」之间切换 10 次（共约 24 秒）。\n'
+                           '如果竖条跟着同步闪烁 → 它确实受软件控制；如果它自顾自显示（例如电量）→ 它是固件管理的。',
+                  font=FONT_S, justify='left').pack(anchor='w')
+        ttk.Button(ab, text='开始 A/B 闪烁（24 秒）', command=self.strip_ab).pack(anchor='w', pady=4)
+        abtns = ttk.Frame(ab)
+        abtns.pack(anchor='w')
+        ttk.Button(abtns, text='竖条跟着闪了', command=lambda: self.strip_answer('q_ab', 'yes',
+                   'A/B 闪烁时竖条是否同步闪烁', [('yes', '跟着闪'), ('no', '没跟着闪')])).pack(side='left', padx=3)
+        ttk.Button(abtns, text='竖条没反应', command=lambda: self.strip_answer('q_ab', 'no',
+                   'A/B 闪烁时竖条是否同步闪烁', [('yes', '跟着闪'), ('no', '没跟着闪')])).pack(side='left', padx=3)
         ttk.Button(f, text='导出竖条专项结果', command=self.strip_export).pack(anchor='w', pady=6)
+
+    def strip_ab(self):
+        if not self.sc.direct:
+            messagebox.showwarning('还没连接', '请先连接键盘')
+            return
+        self._ab_left = 10
+        self._ab_on = True
+        self.log('A/B 闪烁开始')
+        self._ab_tick()
+
+    def _ab_tick(self):
+        if self._ab_left <= 0:
+            if self.sc.direct:
+                self.sc.direct.all_off()
+            self.log('A/B 闪烁结束')
+            return
+        self._ab_on = not self._ab_on
+        if self.sc.direct:
+            self.sc.direct.set_only(6, (255, 255, 255) if self._ab_on else (0, 0, 0))
+        self._ab_left -= 1
+        self.root.after(1200, self._ab_tick)
+
     # ------------------------------------------------------------ 直推页
     def build_direct(self):
         f = self.tab_direct
@@ -527,11 +564,12 @@ class App:
             self.sc.direct.all_off()
         self.log('竖条刺激：全部熄灭')
 
-    def strip_answer(self, qid, val, text):
-        self.strip_answers[qid] = {'question': text, 'answer': val,
+    def strip_answer(self, qid, val, text, opts=None):
+        label = dict(opts or []).get(val, val)
+        self.strip_answers[qid] = {'question': text, 'answer': val, 'label': label,
                                    'time': datetime.datetime.now().isoformat(timespec='seconds')}
         self.strip_export(silent=True)
-        self.log('竖条 %s = %s' % (qid, {'yes': '是', 'no': '否', 'na': '不确定'}[val]))
+        self.log('竖条 %s = %s' % (qid, label))
 
     def strip_export(self, silent=False):
         os.makedirs(EVID, exist_ok=True)

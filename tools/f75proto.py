@@ -148,6 +148,12 @@ class WiredLink:
         self._xfer(cmd, len(data), data=data)
         return True
 
+    def read_led(self):
+        return self._xfer(0x84, LED_SIZE)
+
+    def read_palette(self):
+        return self._xfer(0x8a, 512)
+
     def read_colors(self):
         """单键配色块：cmd 0x86 读，0x06 写，378 字节平面布局。"""
         return self._xfer(0x86, COLORS_SIZE)
@@ -328,8 +334,17 @@ class DongleLink:
         b = self.read_block(0x07)
         return bool(b) and b[0] == 1
 
+    def read_led(self):
+        return self.read_block(0x44)
+
+    def read_palette(self):
+        return self.read_block(0x49)
+
+    def read_battery(self):
+        return self.read_block(0x4a)
+
     def read_colors(self):
-        return self.read_block(0x02)
+        return self.read_block(0x42)
 
     def write_colors(self, data):
         self.write_block(0x02, bytes(data))

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>F75 Atelier · 控制面板</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eef1ec;color:#243029;font:14px/1.6 'Microsoft YaHei UI',system-ui,sans-serif}
+main{max-width:860px;margin:28px auto;padding:0 18px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+h1{font-size:22px;margin:0;letter-spacing:-.5px}
+.tag{background:#dce6da;border-radius:20px;padding:5px 12px;font-size:12px;color:#3d5a48}
+.card{background:#fff;border:1px solid #dfe5dc;border-radius:14px;padding:18px;margin-bottom:14px}
+h2{font-size:15px;margin:0 0 12px;color:#3a4a40}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+button{font:inherit;border:1px solid #d7ded5;background:#fff;border-radius:9px;padding:9px 14px;cursor:pointer}
+button:hover{border-color:#8fb39c}
+button.primary{background:#426b57;border-color:#426b57;color:#fff}
+button.warn{background:#f6efe2;border-color:#e2d3b4}
+input[type=color]{width:52px;height:38px;border:1px solid #d7ded5;border-radius:9px;background:#fff}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:6px 12px;font-size:13px}
+.kv b{color:#5a6a60;font-weight:400}
+.muted{color:#7a8a80;font-size:12px}
+.swatches{display:flex;gap:6px}
+.sw{width:30px;height:30px;border-radius:7px;border:1px solid #00000014;cursor:pointer}
+</style>
+<main>
+  <header>
+    <h1>F75 Atelier</h1>
+    <span class="tag" id="link">未连接</span>
+  </header>
+
+  <section class="card">
+    <h2>当前状态（只读）</h2>
+    <div class="kv" id="state"><b>读取中…</b><span></span></div>
+    <p class="muted" id="err"></p>
+    <div class="row" style="margin-top:10px">
+      <button onclick="refresh()">刷新</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>预览（直推，不保存、不写闪存）</h2>
+    <div class="row">
+      <input type="color" id="color" value="#62d3d9">
+      <button class="primary" onclick="preview(-1)">全键预览</button>
+      <button onclick="preview(0)">只亮 Esc</button>
+      <button onclick="preview(6)">只亮地址 6</button>
+      <button class="warn" onclick="off()">全部熄灭</button>
+    </div>
+    <div class="swatches" style="margin-top:10px">
+      <div class="sw" style="background:#ff5a5a" onclick="setColor('#ff5a5a')"></div>
+      <div class="sw" style="background:#ffd166" onclick="setColor('#ffd166')"></div>
+      <div class="sw" style="background:#62d3d9" onclick="setColor('#62d3d9')"></div>
+      <div class="sw" style="background:#8fe388" onclick="setColor('#8fe388')"></div>
+      <div class="sw" style="background:#b28dff" onclick="setColor('#b28dff')"></div>
+      <div class="sw" style="background:#ffffff" onclick="setColor('#ffffff')"></div>
+    </div>
+    <p class="muted">预览是临时画面：停发即回到键盘已保存的灯效。这个页面不发任何持久化写入。</p>
+  </section>
+
+  <section class="card">
+    <h2>说明</h2>
+    <p class="muted">
+      本面板由托盘程序内置的本地服务器提供，只监听 127.0.0.1，带一次性令牌。<br>
+      写入板载配置需要用户明确确认，本阶段未开放——预览与保存是两条不同的路。
+    </p>
+  </section>
+</main>
+<script>
+const TOKEN = "__TOKEN__";
+function q(p){ return fetch(p + (p.includes('?') ? '&' : '?') + 't=' + TOKEN).then(r => r.json()); }
+function setColor(c){ document.getElementById('color').value = c; }
+function preview(led){ q('/api/preview?c=' + document.getElementById('color').value.slice(1) + '&led=' + led).then(refresh); }
+function off(){ q('/api/off').then(refresh); }
+function refresh(){
+  q('/api/state').then(s => {
+    const link = document.getElementById('link');
+    link.textContent = s.connected ? s.link : '未连接';
+    const box = document.getElementById('state');
+    if (!s.connected){ box.innerHTML = '<b>状态</b><span>未连接键盘</span>'; document.getElementById('err').textContent = s.error || ''; return; }
+    box.innerHTML =
+      '<b>连接方式</b><span>' + s.link + '</span>' +
+      '<b>灯效</b><span>' + (s.modeName || '-') + '（' + (s.mode ?? '-') + '）</span>' +
+      '<b>亮度</b><span>' + (s.brightness ?? '-') + ' / 9</span>' +
+      '<b>速度</b><span>' + (s.speed ?? '-') + ' / 4</span>' +
+      '<b>旋钮功能</b><span>' + (s.knob === 0 ? '灯光' : s.knob === 1 ? '音量' : '-') + '</span>' +
+      '<b>休眠</b><span>' + (s.sleep || '-') + '</span>';
+    document.getElementById('err').textContent = s.readError || '';
+  }).catch(e => { document.getElementById('err').textContent = '无法连接本地服务：' + e; });
+}
+refresh();
+setInterval(refresh, 4000);
+</script>
+</html>

@@ -36,23 +36,23 @@ def main():
             res['note'] = 'asleep-or-not-in-24g'
         else:
             t0 = time.time()
-            led = link.read_block(0x44, 128)
+            led = link.read_led()
             print('0x44 灯光块: %d 字节，魔数 %s（%.0f ms）' % (len(led), led[126:128].hex(), (time.time()-t0)*1000))
             dec = f75proto.decode_led_block(led)
             print('  模式 %d %s，自定义标志 %d，休眠 %s' % (dec['mode_raw'], dec['mode_name'], dec['custom_flag'], dec['sleep_seconds']))
             res['led'] = {'len': len(led), 'hex': led.hex(), 'magic': led[126:128].hex(),
                           'mode': led[10], 'custom': led[9], 'sleep': led[24]}
 
-            c = link.read_block(0x42)
+            c = link.read_colors()
             print('0x42 单键配色: %d 字节，非零 %d' % (len(c), sum(1 for x in c if x)))
             res['colors'] = {'len': len(c), 'nonzero': sum(1 for x in c if x), 'hex': c.hex()}
 
-            p = link.read_block(0x49)
+            p = link.read_palette()
             print('0x49 调色板: %d 字节，前 21 字节 %s' % (len(p), p[:21].hex()))
             res['palette'] = {'len': len(p), 'head': p[:21].hex()}
 
             try:
-                b = link.read_block(0x4a)
+                b = link.read_battery()
                 print('0x4a 电量: %s' % (b[:4].hex() if b else None))
                 res['battery'] = b[:4].hex() if b else None
             except Exception as e:
