@@ -1,0 +1,47 @@
+﻿[
+    {
+        "step":  "start",
+        "diag":  "{\"gate\":true,\"device\":\"USB 有线\",\"engine\":731,\"previewAttached\":true,\"framesPushed\":0,\"framesFailed\":0,\"lastSendKind\":\"\",\"lastError\":\"\",\"mode\":\"solid\",\"color\":\"#62d3d9\",\"brightness\":6,\"speed\":2,\"cacheConnected\":true,\"cacheLink\":\"USB 有线\",\"cacheError\":\"\",\"pendingWrite\":false}"
+    },
+    {
+        "step":  "red",
+        "resp":  "{\"ok\":true,\"frames\":1,\"link\":\"USB 有线\"}",
+        "diag":  "{\"gate\":true,\"device\":\"USB 有线\",\"engine\":786,\"previewAttached\":true,\"framesPushed\":1,\"framesFailed\":0,\"lastSendKind\":\"direct-0x08\",\"lastError\":\"\",\"mode\":\"solid\",\"color\":\"#ff0000\",\"brightness\":6,\"speed\":2,\"cacheConnected\":true,\"cacheLink\":\"USB 有线\",\"cacheError\":\"\",\"pendingWrite\":false}"
+    },
+    {
+        "step":  "green",
+        "resp":  "{\"ok\":true,\"frames\":2,\"link\":\"USB 有线\"}",
+        "diag":  "{\"gate\":true,\"device\":\"USB 有线\",\"engine\":845,\"previewAttached\":true,\"framesPushed\":2,\"framesFailed\":0,\"lastSendKind\":\"direct-0x08\",\"lastError\":\"\",\"mode\":\"solid\",\"color\":\"#00ff00\",\"brightness\":6,\"speed\":2,\"cacheConnected\":true,\"cacheLink\":\"USB 有线\",\"cacheError\":\"\",\"pendingWrite\":false}"
+    },
+    {
+        "step":  "blue",
+        "resp":  "{\"ok\":true,\"frames\":3,\"link\":\"USB 有线\"}",
+        "diag":  "{\"gate\":true,\"device\":\"USB 有线\",\"engine\":899,\"previewAttached\":true,\"framesPushed\":3,\"framesFailed\":0,\"lastSendKind\":\"direct-0x08\",\"lastError\":\"\",\"mode\":\"solid\",\"color\":\"#0000ff\",\"brightness\":6,\"speed\":2,\"cacheConnected\":true,\"cacheLink\":\"USB 有线\",\"cacheError\":\"\",\"pendingWrite\":false}"
+    },
+    {
+        "step":  "white",
+        "resp":  "{\"ok\":true,\"frames\":4,\"link\":\"USB 有线\"}",
+        "diag":  "{\"gate\":true,\"device\":\"USB 有线\",\"engine\":959,\"previewAttached\":true,\"framesPushed\":4,\"framesFailed\":0,\"lastSendKind\":\"direct-0x08\",\"lastError\":\"\",\"mode\":\"solid\",\"color\":\"#ffffff\",\"brightness\":6,\"speed\":2,\"cacheConnected\":true,\"cacheLink\":\"USB 有线\",\"cacheError\":\"\",\"pendingWrite\":false}"
+    },
+    {
+        "step":  "off",
+        "resp":  "{\"ok\":true,\"frames\":5,\"link\":\"USB 有线\"}",
+        "diag":  "{\"gate\":true,\"device\":\"USB 有线\",\"engine\":1014,\"previewAttached\":true,\"framesPushed\":41,\"framesFailed\":0,\"lastSendKind\":\"direct-0x08\",\"lastError\":\"\",\"mode\":\"off\",\"color\":\"#ffffff\",\"brightness\":6,\"speed\":2,\"cacheConnected\":true,\"cacheLink\":\"USB 有线\",\"cacheError\":\"\",\"pendingWrite\":false}"
+    },
+    {
+        "step":  "single_0",
+        "resp":  "{\"ok\":true,\"frames\":42,\"link\":\"USB 有线\"}",
+        "diag":  "{\"gate\":true,\"device\":\"USB 有线\",\"engine\":1069,\"previewAttached\":true,\"framesPushed\":42,\"framesFailed\":0,\"lastSendKind\":\"direct-0x08\",\"lastError\":\"\",\"mode\":\"manual\",\"color\":\"#ffffff\",\"brightness\":6,\"speed\":2,\"cacheConnected\":true,\"cacheLink\":\"USB 有线\",\"cacheError\":\"\",\"pendingWrite\":false}"
+    },
+    {
+        "step":  "single_35",
+        "resp":  "{\"ok\":true,\"frames\":43,\"link\":\"USB 有线\"}",
+        "diag":  "{\"gate\":true,\"device\":\"USB 有线\",\"engine\":1129,\"previewAttached\":true,\"framesPushed\":43,\"framesFailed\":0,\"lastSendKind\":\"direct-0x08\",\"lastError\":\"\",\"mode\":\"manual\",\"color\":\"#ffffff\",\"brightness\":6,\"speed\":2,\"cacheConnected\":true,\"cacheLink\":\"USB 有线\",\"cacheError\":\"\",\"pendingWrite\":false}"
+    },
+    {
+        "time":  "2026-12-01T17:27:56",
+        "user_answer":  "是，整块变绿了",
+        "state_at_confirm":  "{\"kind\":\"solid\",\"color\":\"#00ff00\"}",
+        "meaning":  "实体键盘整块变绿，P0 修复经用户目视确认"
+    }
+]

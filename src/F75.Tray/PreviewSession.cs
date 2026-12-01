@@ -20,11 +20,18 @@ namespace F75.Tray
         DirectEngine _engine;
         object _ioLock;
 
+        // 诊断计数（供 /api/state 与 /api/diag 使用，不吞异常）
+        public volatile int FramesPushed;
+        public volatile int FramesFailed;
+        public long LastPushTicks;
+        public string LastError = "";
+        public string LastSendKind = "";
+
         public bool Master = true;
         public string Mode = "solid";
         public string Color = "#62d3d9";
-        public int Brightness = 6;     // 0..9
-        public int Speed = 2;          // 0..4
+        public int Brightness = 6;
+        public int Speed = 2;
         public int Fps = 30;
 
         double _phase;
@@ -35,11 +42,15 @@ namespace F75.Tray
             for (int i = 0; i < LedCount; i++) _frame.Add(new byte[] { 0, 0, 0 });
         }
 
+        public bool Attached { get { return _ioLock != null; } }
+        public string AttachedLink { get { return _device == null ? "" : _device.Transport.Kind; } }
+
         public void Attach(F75Device device, DirectEngine engine, object ioLock)
         {
             _device = device;
             _engine = engine;
             _ioLock = ioLock;
+            _stop = false;
             if (_ticker == null)
             {
                 _ticker = new Thread(Tick) { IsBackground = true };
@@ -47,9 +58,15 @@ namespace F75.Tray
             }
         }
 
-        public void Stop() { _stop = true; }
+        public void Stop()
+        {
+            _stop = true;
+            try { Fill(new byte[] { 0, 0, 0 }); Push(); } catch (Exception) { }
+        }
 
         // ---------------------------------------------------------- 输入
+        public void SetSolid(string hex) { Color = hex; Mode = "solid"; Master = true; Apply(); }
+
         public void SetSingle(int led, string hex)
         {
             var c = Parse(hex);
@@ -60,6 +77,7 @@ namespace F75.Tray
             }
             Mode = "manual";
             Master = true;
+            Push();
         }
 
         public void SetFrameHex(string hex)
@@ -79,41 +97,82 @@ namespace F75.Tray
             }
             Mode = "manual";
             Master = true;
+            Push();
+        }
+
+        /// 颜色/亮度/速度/模式变化后重新生成静态帧并立即推送
+        public void Apply()
+        {
+            if (Master && !IsDynamic(Mode))
+            {
+                if (Mode == "off") Fill(new byte[] { 0, 0, 0 });
+                else Fill(Scale(Parse(Color), Brightness / 9.0));
+            }
+            Push();
+        }
+
+        void Fill(byte[] c)
+        {
+            lock (_frameLock)
+            {
+                for (int i = 0; i < LedCount; i++) _frame[i] = new byte[] { c[0], c[1], c[2] };
+            }
         }
 
         public void Push()
         {
-            List<byte[]> snapshot;
-            lock (_frameLock) snapshot = new List<byte[]>(_frame);
-            Send(snapshot);
+            Send(Build());
+        }
+
+        List<byte[]> Build()
+        {
+            lock (_frameLock) return new List<byte[]>(_frame);
         }
 
         // ---------------------------------------------------------- 渲染
         void Tick()
         {
-            var last = DateTime.UtcNow;
             while (!_stop)
             {
+                int interval = Math.Max(10, 1000 / Math.Max(1, Fps));
+                Thread.Sleep(interval);
                 try
                 {
-                    int interval = Math.Max(10, 1000 / Math.Max(1, Fps));
-                    Thread.Sleep(interval);
-                    if (!Master) continue;
-                    if (!IsDynamic(Mode)) continue;
-                    var now = DateTime.UtcNow;
-                    double dt = (now - last).TotalSeconds;
-                    last = now;
-                    _phase += dt * (0.35 + Speed * 0.25);
-                    var frame = Render();
-                    Send(frame);
+                    if (!Master)
+                    {
+                        Send(AllBlack());
+                        continue;
+                    }
+                    if (IsDynamic(Mode))
+                    {
+                        double dt = interval / 1000.0;
+                        _phase += dt * (0.35 + Speed * 0.25);
+                        Send(Render());
+                    }
+                    else if (_device != null && _device.Kind == LinkKind.Dongle)
+                    {
+                        Send(Build());   // 无线需要持续保活；有线由 DirectEngine 自己循环
+                    }
                 }
-                catch (Exception) { Thread.Sleep(200); }
+                catch (Exception ex)
+                {
+                    FramesFailed++;
+                    LastError = ex.GetType().Name + ": " + ex.Message;
+                    Thread.Sleep(200);
+                }
             }
         }
 
         static bool IsDynamic(string mode)
         {
             return mode == "breathe" || mode == "rainbow" || mode == "stars" || mode == "wave";
+        }
+
+        static List<byte[]> AllBlack()
+        {
+            var l = new List<byte[]>(LedCount);
+            for (int i = 0; i < LedCount; i++) l.Add(new byte[] { 0, 0, 0 });
+            return l;
         }
 
         List<byte[]> Render()
@@ -171,26 +230,39 @@ namespace F75.Tray
         // ---------------------------------------------------------- 发送
         void Send(List<byte[]> frame)
         {
-            if (_ioLock == null) return;
+            if (_ioLock == null) { LastError = "not attached"; return; }
             try
             {
                 lock (_ioLock)
                 {
-                    if (_device == null) return;
+                    if (_device == null) { LastError = "no device"; return; }
                     if (_device.Kind == LinkKind.Wired && _engine != null)
                     {
                         _engine.SetFrame(frame);
+                        LastSendKind = "direct-0x08";
                     }
                     else if (_device.Kind == LinkKind.Dongle)
                     {
                         _device.Realtime(1, EncodeGroups(frame));
+                        LastSendKind = "realtime-0x88";
                     }
+                    else
+                    {
+                        LastError = "unsupported link";
+                        return;
+                    }
+                    FramesPushed++;
+                    LastPushTicks = DateTime.UtcNow.Ticks;
+                    LastError = "";
                 }
             }
-            catch (Exception) { }
+            catch (Exception ex)
+            {
+                FramesFailed++;
+                LastError = ex.GetType().Name + ": " + ex.Message;
+            }
         }
 
-        /// 2.4G 实时流：按颜色分组，单帧不超过 200 字节
         static byte[] EncodeGroups(List<byte[]> frame)
         {
             var groups = new Dictionary<int, List<byte>>();
@@ -218,7 +290,7 @@ namespace F75.Tray
         }
 
         // ---------------------------------------------------------- 工具
-        static byte[] Parse(string hex)
+        public static byte[] Parse(string hex)
         {
             try
             {

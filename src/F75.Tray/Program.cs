@@ -55,6 +55,7 @@ namespace F75.Tray
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "F75Atelier", "presets.json");
 
+            _preview = new PreviewSession();
             BuildIcon();
             Connect();
             // 离屏截图：--shot-flyout <path>，把浮窗画到位图，不需要可见桌面
@@ -109,7 +110,6 @@ namespace F75.Tray
                 t0.IsBackground = true;
                 t0.Start();
             }
-            _preview = new PreviewSession();
             var poll = new Thread(PollLoop) { IsBackground = true };
             poll.Start();
             Application.ApplicationExit += (s, e) => Cleanup();
@@ -150,14 +150,13 @@ namespace F75.Tray
             _icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) ToggleFlyout(); };
 
             _flyout = new FlyoutForm();
-            _flyout.MasterToggled += on => { lock (_sync) if (_preview != null) _preview.Master = on; };
-            _flyout.ColorPicked += hex => { lock (_sync) if (_preview != null) { _preview.Color = hex; _preview.Mode = "solid"; } };
-            _flyout.BrightnessChanged += v => { lock (_sync) if (_preview != null) _preview.Brightness = v; };
-            _flyout.SpeedChanged += v => { lock (_sync) if (_preview != null) _preview.Speed = v; };
-            _flyout.PresetChosen += name => { lock (_sync) if (_preview != null) _preview.Mode = MapPreset(name); };
+            _flyout.PowerToggled += on => { lock (_sync) if (_preview != null) { _preview.Master = on; _preview.Apply(); } };
+            _flyout.ColorPicked += hex => { lock (_sync) if (_preview != null) _preview.SetSolid(hex); };
+            _flyout.BrightnessChanged += v => { lock (_sync) if (_preview != null) { _preview.Brightness = v; _preview.Apply(); } };
+            _flyout.SpeedChanged += v => { lock (_sync) if (_preview != null) { _preview.Speed = v; _preview.Apply(); } };
+            _flyout.ModeChanged += mode => { lock (_sync) if (_preview != null) { _preview.Mode = mode; _preview.Master = true; _preview.Apply(); } };
+            _flyout.PresetApplied += () => { lock (_sync) if (_preview != null) _preview.Apply(); };
             _flyout.OpenPanelRequested += () => { _flyout.Hide(); OpenPanel(); };
-            _flyout.SettingsRequested += () => { _flyout.Hide(); ShowSettings(); };
-            _flyout.QuitRequested += () => Quit();
         }
 
         static string MapPreset(string name)
@@ -400,6 +399,7 @@ namespace F75.Tray
             if (req.QueryString["t"] != _token) { Fail(res, 403, "bad token"); return; }
 
             if (path == "/api/state") { Write(res, StateJson(), "application/json; charset=utf-8"); return; }
+            if (path == "/api/diag") { Write(res, DiagJson(), "application/json; charset=utf-8"); return; }
             if (path == "/api/presets")
             {
                 if (req.HttpMethod == "GET") { Write(res, ReadPresets(), "application/json; charset=utf-8"); return; }
@@ -440,20 +440,32 @@ namespace F75.Tray
                         if (_preview == null) { Fail(res, 500, "no preview"); return; }
                         switch (kind)
                         {
-                            case "off": _preview.Master = false; break;
-                            case "solid": _preview.Mode = "solid"; _preview.Color = color; _preview.Master = true; break;
+                            case "off": _preview.Master = false; _preview.Mode = "off"; _preview.Apply(); break;
+                            case "solid": _preview.SetSolid(color); break;
                             case "led": _preview.SetSingle(index, color); break;
                             case "frame": _preview.SetFrameHex(hex); break;
-                            case "mode": _preview.Mode = root.TryGetProperty("mode", out var m) ? m.GetString() : "solid"; _preview.Master = true; break;
-                            case "params":
-                                if (root.TryGetProperty("brightness", out var b) && b.TryGetInt32(out int bv)) _preview.Brightness = bv;
-                                if (root.TryGetProperty("speed", out var s) && s.TryGetInt32(out int sv)) _preview.Speed = sv;
+                            case "mode":
+                                _preview.Mode = root.TryGetProperty("mode", out var m) ? m.GetString() : "solid";
+                                _preview.Master = !string.Equals(_preview.Mode, "off", StringComparison.OrdinalIgnoreCase);
+                                if (root.TryGetProperty("color", out var mc)) _preview.Color = mc.GetString();
+                                _preview.Apply();
                                 break;
+                            case "params":
+                                if (root.TryGetProperty("brightness", out var b) && b.TryGetInt32(out int bv)) _preview.Brightness = Math.Max(0, Math.Min(9, bv));
+                                if (root.TryGetProperty("speed", out var s) && s.TryGetInt32(out int sv)) _preview.Speed = Math.Max(0, Math.Min(4, sv));
+                                _preview.Apply();
+                                break;
+                            default: _preview.Push(); break;
                         }
-                        _preview.Push();
                     }
                 }
-                Write(res, "{\"ok\":true}", "application/json");
+                string pushErr;
+                lock (_sync) pushErr = _preview == null ? "no preview" : _preview.LastError;
+                Write(res, "{\"ok\":" + (string.IsNullOrEmpty(pushErr) ? "true" : "false") +
+                    ",\"frames\":" + (_preview == null ? 0 : _preview.FramesPushed) +
+                    ",\"link\":\"" + Esc(_device == null ? "" : _device.Transport.Kind) + "\"" +
+                    (string.IsNullOrEmpty(pushErr) ? "" : ",\"error\":\"" + Esc(pushErr) + "\"") + "}",
+                    "application/json; charset=utf-8");
             }
             catch (Exception ex) { Fail(res, 400, "bad json: " + ex.Message); }
         }
@@ -499,8 +511,46 @@ namespace F75.Tray
             if (sp >= 0) sb.Append(",\"speed\":").Append(sp);
             sb.Append(",\"preview\":{\"mode\":\"").Append(Esc(previewMode)).Append("\",\"master\":").Append(master ? "true" : "false");
             sb.Append(",\"brightness\":").Append(pbr).Append(",\"speed\":").Append(psp).Append("}");
+            lock (_sync)
+            {
+                if (_preview != null)
+                {
+                    sb.Append(",\"attached\":").Append(_preview.Attached ? "true" : "false");
+                    sb.Append(",\"framesPushed\":").Append(_preview.FramesPushed);
+                    sb.Append(",\"framesFailed\":").Append(_preview.FramesFailed);
+                    if (!string.IsNullOrEmpty(_preview.LastError)) sb.Append(",\"pushError\":\"").Append(Esc(_preview.LastError)).Append("\"");
+                }
+            }
             if (!string.IsNullOrEmpty(err)) sb.Append(",\"error\":\"").Append(Esc(err)).Append("\"");
             sb.Append("}");
+            return sb.ToString();
+        }
+
+        static string DiagJson()
+        {
+            var sb = new StringBuilder();
+            sb.Append("{\"gate\":").Append(_gate == null ? "false" : "true");
+            lock (_sync)
+            {
+                sb.Append(",\"device\":\"").Append(Esc(_device == null ? "" : _device.Transport.Kind)).Append("\"");
+                sb.Append(",\"engine\":").Append(_engine == null ? "null" : _engine.FramesSent.ToString());
+                sb.Append(",\"previewAttached\":").Append(_preview != null && _preview.Attached ? "true" : "false");
+                sb.Append(",\"framesPushed\":").Append(_preview == null ? 0 : _preview.FramesPushed);
+                sb.Append(",\"framesFailed\":").Append(_preview == null ? 0 : _preview.FramesFailed);
+                sb.Append(",\"lastSendKind\":\"").Append(Esc(_preview == null ? "" : _preview.LastSendKind)).Append("\"");
+                sb.Append(",\"lastError\":\"").Append(Esc(_preview == null ? "" : _preview.LastError)).Append("\"");
+                sb.Append(",\"mode\":\"").Append(Esc(_preview == null ? "" : _preview.Mode)).Append("\"");
+                sb.Append(",\"color\":\"").Append(Esc(_preview == null ? "" : _preview.Color)).Append("\"");
+                sb.Append(",\"brightness\":").Append(_preview == null ? -1 : _preview.Brightness);
+                sb.Append(",\"speed\":").Append(_preview == null ? -1 : _preview.Speed);
+            }
+            lock (_cacheLock)
+            {
+                sb.Append(",\"cacheConnected\":").Append(_cache.Connected ? "true" : "false");
+                sb.Append(",\"cacheLink\":\"").Append(Esc(_cache.Link)).Append("\"");
+                sb.Append(",\"cacheError\":\"").Append(Esc(_cache.Error)).Append("\"");
+            }
+            sb.Append(",\"pendingWrite\":false}");
             return sb.ToString();
         }
 
