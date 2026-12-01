@@ -81,12 +81,10 @@ class Session:
         return self.link.read_block(0x09, 512)
 
     def read_colors(self):
-        """单键配色块（2.4G 已验证顺序；有线未验证）。"""
-        if self.link.kind != 'dongle':
-            return None
-        if not self.link.online():
+        """单键配色块：有线 0x86/378B，2.4G 0x42/384B。"""
+        if self.link.kind == 'dongle' and not self.link.online():
             raise OSError('键盘休眠或未连接，请按键唤醒')
-        data = self.link.read_block(0x02)
+        data = self.link.read_colors()
         self.colors_len = len(data)
         return data
 
@@ -164,11 +162,16 @@ def diag():
         print('当前模式 :', dec['mode_raw'], dec['mode_name'])
         print('自定义标志:', dec['custom_flag'], ' 休眠:', dec['sleep_seconds'], '秒')
         pal = s.read_palette()
-        print('调色板长度:', len(pal), ' 魔数位置 506/507:', pal[506:508].hex())
-        pd = f75proto.decode_palette(pal)
-        for mode in (1, 2):
-            if mode in pd:
-                print('  模式%d %s 调色板: %s' % (mode, pd[mode]['name'], ' '.join(pd[mode]['colors'])))
+        pal2 = s.read_palette()
+        stable = pal == pal2
+        print('调色板长度:', len(pal), ' 两次读取一致:', stable)
+        if stable:
+            pd = f75proto.decode_palette(pal)
+            for mode in (1, 2):
+                if mode in pd:
+                    print('  模式%d %s 调色板: %s' % (mode, pd[mode]['name'], ' '.join(pd[mode]['colors'])))
+        else:
+            print('  ⚠ 调色板读取不稳定（已知问题：有线通道 0x8a 返回随机数据），本项不可用')
         if s.link.kind == 'dongle':
             print('在线状态:', s.link.online())
             c = s.read_colors()
