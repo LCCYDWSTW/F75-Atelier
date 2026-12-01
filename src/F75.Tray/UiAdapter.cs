@@ -210,6 +210,7 @@ namespace F75.Tray
             lock (_lock)
             {
                 if (!_online) return Result.Fail("键盘未连接，命令未发送");
+                if (ProbeActive) { ProbeActive = false; ProbeIds = new int[0]; }   // 普通控制接管时自动退出探针
                 try
                 {
                     if (p.TryGetPropertyValue("on", out var onV) && onV != null) _on = onV.GetValue<bool>();
@@ -297,6 +298,7 @@ namespace F75.Tray
             lock (_lock)
             {
                 if (!_online) return Result.Fail("键盘未连接，命令未发送");
+                if (ProbeActive) { ProbeActive = false; ProbeIds = new int[0]; }
                 if (StripIds.Length == 0)
                     return Result.Fail("竖条灯 RGB 地址尚未确认（原 1–11 与主键重叠已撤回），该功能暂停；0x12 指示灯效请用键盘 Fn+左Shift");
                 try
