@@ -158,6 +158,19 @@ class WiredLink:
         self._xfer(0x06, COLORS_SIZE, data=bytes(data))
         return True
 
+    def write_palette(self, block):
+        raise RuntimeError('已禁用：R1.1 起禁止写入调色板（见 01_调色板异常调查）')
+
+    def read_palette_verified(self, n=3, gap=0.2):
+        """调色板读取：连续 n 次一致才返回，否则视为不可信（写入后短时间会出现随机数据）。"""
+        samples = []
+        for _ in range(n):
+            samples.append(self._xfer(0x8a, 512))
+            time.sleep(gap)
+        if all(s == samples[0] for s in samples):
+            return samples[0], True
+        return samples[0], False
+
     def read_matrix(self, layer=0):
         """键位矩阵分层：cmd 0x83 读，层号在 byte2。"""
         req = bytearray(520)
@@ -222,12 +235,19 @@ class DongleLink:
         while not self._stop:
             try:
                 data = self.dev.read(20)
-            except OSError:
+            except (OSError, TimeoutError):
                 time.sleep(0.05)
                 continue
             if len(data) >= 19:
                 with self.lock:
                     self.queue.append(bytes(data[:20]))
+
+    def _send(self, packet):
+        try:
+            self.dev.write(packet)
+            return True
+        except (OSError, TimeoutError):
+            return False
 
     def _packet(self, cmd, total, idx, sub, chunklen, chunk=b''):
         p = bytearray(20)
@@ -255,7 +275,7 @@ class DongleLink:
         for _ in range(tries):
             with self.lock:
                 self.queue = []
-            self.dev.write(self._packet(cmd, 1, 0, sub, 0))
+            self._send(self._packet(cmd, 1, 0, sub, 0))
             parts = {}
             total = None
             for _ in range(300):
@@ -282,7 +302,7 @@ class DongleLink:
             chunk = data[idx * self.CHUNK:(idx + 1) * self.CHUNK]
             ok = False
             for _ in range(4):
-                self.dev.write(self._packet(cmd, total, idx, 0, len(chunk), chunk))
+                self._send(self._packet(cmd, total, idx, 0, len(chunk), chunk))
                 r = self._take(cmd, timeout=0.8)
                 if r and not (r[2] & 0x80) and r[3] == idx:
                     ok = True
@@ -297,7 +317,7 @@ class DongleLink:
         total = max(1, (len(data) + self.CHUNK - 1) // self.CHUNK)
         for idx in range(total):
             chunk = data[idx * self.CHUNK:(idx + 1) * self.CHUNK]
-            self.dev.write(self._packet(0x88, total, idx, sub, len(chunk), chunk))
+            self._send(self._packet(0x88, total, idx, sub, len(chunk), chunk))
             time.sleep(0.008)
 
     def commit(self):
@@ -333,8 +353,9 @@ def payload(resp):
 class DirectEngine:
     """有线直推保活线程：以固定频率重发 0x08 帧，维持单灯画面。不写闪存。"""
 
-    def __init__(self, link, count=126, hz=30):
+    def __init__(self, link, count=126, hz=30, lock=None):
         self.link = link
+        self.lock = lock
         self.count = count
         self.interval = 1.0 / hz
         self.frame = [(0, 0, 0)] * count
@@ -353,7 +374,11 @@ class DirectEngine:
     def _loop(self):
         while self.running:
             try:
-                self.link.direct(self.frame)
+                if self.lock is not None:
+                    with self.lock:
+                        self.link.direct(self.frame)
+                else:
+                    self.link.direct(self.frame)
                 self.frames_sent += 1
             except Exception:
                 time.sleep(self.interval)

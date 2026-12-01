@@ -1,0 +1,135 @@
+{
+ "time": "2026-12-01T14:42:40",
+ "interfaces": [
+  {
+   "path": "\\\\?\\hid#vid_3554&pid_fa09&mi_00#9&37aef85&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}\\kbd",
+   "vid": "3554",
+   "pid": "fa09",
+   "version": "2008",
+   "product": "2.4G Wireless Receiver",
+   "manufacturer": "Compx",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 6,
+   "caps": {
+    "in": 9,
+    "out": 2,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_3554&pid_fa09&mi_01&col01#9&25dd74a4&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "3554",
+   "pid": "fa09",
+   "version": "2008",
+   "product": "2.4G Wireless Receiver",
+   "manufacturer": "Compx",
+   "serial": "",
+   "usage_page": 65282,
+   "usage": 2,
+   "caps": {
+    "in": 20,
+    "out": 20,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_3554&pid_fa09&mi_01&col02#9&25dd74a4&0&0001#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "3554",
+   "pid": "fa09",
+   "version": "2008",
+   "product": "2.4G Wireless Receiver",
+   "manufacturer": "Compx",
+   "serial": "",
+   "usage_page": 12,
+   "usage": 1,
+   "caps": {
+    "in": 3,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_3554&pid_fa09&mi_01&col03#9&25dd74a4&0&0002#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "3554",
+   "pid": "fa09",
+   "version": "2008",
+   "product": "2.4G Wireless Receiver",
+   "manufacturer": "Compx",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 128,
+   "caps": {
+    "in": 2,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_3554&pid_fa09&mi_01&col04#9&25dd74a4&0&0003#{4d1e55b2-f16f-11cf-88cb-001111000030}\\kbd",
+   "vid": "3554",
+   "pid": "fa09",
+   "version": "2008",
+   "product": "2.4G Wireless Receiver",
+   "manufacturer": "Compx",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 6,
+   "caps": {
+    "in": 21,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_3554&pid_fa09&mi_01&col05#9&25dd74a4&0&0004#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "3554",
+   "pid": "fa09",
+   "version": "2008",
+   "product": "2.4G Wireless Receiver",
+   "manufacturer": "Compx",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 2,
+   "caps": {
+    "in": 8,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_3554&pid_fa09&mi_01&col06#9&25dd74a4&0&0005#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "3554",
+   "pid": "fa09",
+   "version": "2008",
+   "product": "2.4G Wireless Receiver",
+   "manufacturer": "Compx",
+   "serial": "",
+   "usage_page": 65284,
+   "usage": 2,
+   "caps": {
+    "in": 0,
+    "out": 0,
+    "feature": 8
+   }
+  }
+ ],
+ "candidates": [
+  {
+   "path": "\\\\?\\hid#vid_3554&pid_fa09&mi_01&col01#9&25dd74a4&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "3554",
+   "pid": "fa09",
+   "version": "2008",
+   "product": "2.4G Wireless Receiver",
+   "manufacturer": "Compx",
+   "serial": "",
+   "usage_page": 65282,
+   "usage": 2,
+   "caps": {
+    "in": 20,
+    "out": 20,
+    "feature": 0
+   }
+  }
+ ]
+}

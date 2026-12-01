@@ -23,7 +23,7 @@ def find_devices():
     for d in f75hid.enumerate_hid():
         if d['vid'] == '258a' and d['pid'] == '010c' and d['caps']['feature'] >= 519:
             found['wired'] = d
-        if d['vid'] == '3554' and d['pid'] == 'fa09':
+        if d['vid'] == '3554' and d['pid'] == 'fa09' and (d['usage_page'] or 0) == 0xff02:
             found['dongle'] = d
     return found
 
@@ -45,7 +45,7 @@ class Session:
             if not info:
                 continue
             try:
-                dev = f75hid.HidDevice(info['path'])
+                dev = f75hid.OverlappedHid(info['path']) if kind == 'dongle' else f75hid.HidDevice(info['path'])
             except OSError as e:
                 self.log('打开 %s 失败: %s' % (kind, e))
                 continue
@@ -78,7 +78,13 @@ class Session:
         return self.link.read_block(0x04, 128)
 
     def read_palette(self):
-        return self.link.read_block(0x09, 512)
+        """调色板：连续 3 次一致才认为可信；否则抛出，调用方必须降级。"""
+        if self.link.kind == 'wired':
+            data, ok = self.link.read_palette_verified()
+            if not ok:
+                raise OSError('调色板读取不稳定（已知：写入后短时间会出现随机数据），本次视为不可用')
+            return data
+        return self.link.read_block(0x49, 512)
 
     def read_colors(self):
         """单键配色块：有线 0x86/378B，2.4G 0x42/384B。"""
@@ -97,9 +103,7 @@ class Session:
             self.link.commit()
 
     def write_palette(self, block):
-        self.link.write_block(0x09, bytes(block))
-        if self.link.kind == 'dongle':
-            self.link.commit()
+        raise RuntimeError('R1.1 起禁止写入调色板：未经用户明确同意不做持久化写入')
 
     def write_colors(self, data):
         if self.link.kind != 'dongle':

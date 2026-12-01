@@ -1,0 +1,17 @@
+{
+ "palette": {
+  "samples": 20,
+  "stable_bytes": 512,
+  "head": "ff000000ff000000ffffff00ff00ff00ffffffffffff000000ff000000ffffff00ff00ff00ffffffffff",
+  "tail": "00100000"
+ },
+ "led": {
+  "stable": true,
+  "magic": "5aa5",
+  "mode": 8
+ },
+ "colors": {
+  "stable": true,
+  "nonzero": 9
+ }
+}

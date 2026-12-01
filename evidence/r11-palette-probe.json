@@ -1,0 +1,319 @@
+[
+ {
+  "test": "delay",
+  "delay": 0.02,
+  "result": {
+   "stable": true,
+   "len": 512,
+   "note": "cmd_ok",
+   "head": "000000000000000000000000"
+  }
+ },
+ {
+  "test": "delay",
+  "delay": 0.05,
+  "result": {
+   "stable": true,
+   "len": 512,
+   "note": "cmd_ok",
+   "head": "000000000000000000000000"
+  }
+ },
+ {
+  "test": "delay",
+  "delay": 0.15,
+  "result": {
+   "stable": true,
+   "len": 512,
+   "note": "cmd_ok",
+   "head": "000000000000000000000000"
+  }
+ },
+ {
+  "test": "delay",
+  "delay": 0.3,
+  "result": {
+   "stable": true,
+   "len": 512,
+   "note": "cmd_ok",
+   "head": "000000000000000000000000"
+  }
+ },
+ {
+  "test": "delay",
+  "delay": 0.6,
+  "result": {
+   "stable": true,
+   "len": 512,
+   "note": "cmd_ok",
+   "head": "000000000000000000000000"
+  }
+ },
+ {
+  "test": "delay",
+  "delay": 1.0,
+  "result": {
+   "stable": true,
+   "len": 512,
+   "note": "cmd_ok",
+   "head": "000000000000000000000000"
+  }
+ },
+ {
+  "test": "size",
+  "size": 21,
+  "result": {
+   "stable": true,
+   "len": 21,
+   "note": "cmd_ok",
+   "head": "000000000000000000000000"
+  }
+ },
+ {
+  "test": "size",
+  "size": 126,
+  "result": {
+   "stable": true,
+   "len": 126,
+   "note": "cmd_ok",
+   "head": "000000000000000000000000"
+  }
+ },
+ {
+  "test": "size",
+  "size": 147,
+  "result": {
+   "stable": true,
+   "len": 147,
+   "note": "cmd_ok",
+   "head": "000000000000000000000000"
+  }
+ },
+ {
+  "test": "size",
+  "size": 252,
+  "result": {
+   "stable": true,
+   "len": 252,
+   "note": "cmd_ok",
+   "head": "000000000000000000000000"
+  }
+ },
+ {
+  "test": "size",
+  "size": 399,
+  "result": {
+   "stable": true,
+   "len": 399,
+   "note": "cmd_ok",
+   "head": "000000000000000000000000"
+  }
+ },
+ {
+  "test": "size",
+  "size": 420,
+  "result": {
+   "stable": true,
+   "len": 420,
+   "note": "cmd_ok",
+   "head": "000000000000000000000000"
+  }
+ },
+ {
+  "test": "size",
+  "size": 441,
+  "result": {
+   "stable": true,
+   "len": 441,
+   "note": "cmd_ok",
+   "head": "000000000000000000000000"
+  }
+ },
+ {
+  "test": "size",
+  "size": 512,
+  "result": {
+   "stable": true,
+   "len": 512,
+   "note": "cmd_ok",
+   "head": "000000000000000000000000"
+  }
+ },
+ {
+  "test": "sub_addr",
+  "sub": 0,
+  "addr": [
+   0,
+   0,
+   1
+  ],
+  "result": {
+   "stable": true,
+   "len": 512,
+   "note": "cmd_ok",
+   "head": "000000000000000000000000"
+  }
+ },
+ {
+  "test": "sub_addr",
+  "sub": 0,
+  "addr": [
+   0,
+   0,
+   0
+  ],
+  "result": {
+   "stable": true,
+   "len": 512,
+   "note": "cmd_ok",
+   "head": "ff000000ff000000ffffff00"
+  }
+ },
+ {
+  "test": "sub_addr",
+  "sub": 0,
+  "addr": [
+   0,
+   1,
+   0
+  ],
+  "result": {
+   "stable": true,
+   "len": 512,
+   "note": "cmd_ok",
+   "head": "ff000000ff000000ffffff00"
+  }
+ },
+ {
+  "test": "sub_addr",
+  "sub": 1,
+  "addr": [
+   0,
+   0,
+   1
+  ],
+  "result": {
+   "stable": true,
+   "len": 512,
+   "note": "cmd_ok",
+   "head": "000000000000000000000000"
+  }
+ },
+ {
+  "test": "sub_addr",
+  "sub": 1,
+  "addr": [
+   0,
+   0,
+   0
+  ],
+  "result": {
+   "stable": true,
+   "len": 512,
+   "note": "cmd_ok",
+   "head": "ff000000ff000000ffffff00"
+  }
+ },
+ {
+  "test": "sub_addr",
+  "sub": 1,
+  "addr": [
+   0,
+   1,
+   0
+  ],
+  "result": {
+   "stable": true,
+   "len": 512,
+   "note": "cmd_ok",
+   "head": "ff000000ff000000ffffff00"
+  }
+ },
+ {
+  "test": "sub_addr",
+  "sub": 2,
+  "addr": [
+   0,
+   0,
+   1
+  ],
+  "result": {
+   "stable": true,
+   "len": 512,
+   "note": "cmd_ok",
+   "head": "000000000000000000000000"
+  }
+ },
+ {
+  "test": "sub_addr",
+  "sub": 2,
+  "addr": [
+   0,
+   0,
+   0
+  ],
+  "result": {
+   "stable": true,
+   "len": 512,
+   "note": "cmd_ok",
+   "head": "ff000000ff000000ffffff00"
+  }
+ },
+ {
+  "test": "sub_addr",
+  "sub": 2,
+  "addr": [
+   0,
+   1,
+   0
+  ],
+  "result": {
+   "stable": true,
+   "len": 512,
+   "note": "cmd_ok",
+   "head": "ff000000ff000000ffffff00"
+  }
+ },
+ {
+  "test": "control",
+  "cmd": 132,
+  "size": 128,
+  "result": {
+   "stable": true,
+   "len": 128,
+   "note": "cmd_ok",
+   "head": "ff000000ff000000ffffff00"
+  }
+ },
+ {
+  "test": "control",
+  "cmd": 134,
+  "size": 378,
+  "result": {
+   "stable": true,
+   "len": 378,
+   "note": "cmd_ok",
+   "head": "00000029000000350000002b"
+  }
+ },
+ {
+  "test": "control",
+  "cmd": 131,
+  "size": 512,
+  "result": {
+   "stable": true,
+   "len": 512,
+   "note": "cmd_ok",
+   "head": "00000029000000350000002b"
+  }
+ },
+ {
+  "test": "multi_read",
+  "samples": 10,
+  "len": 512,
+  "stable_bytes": 512,
+  "tails": [
+   "0000"
+  ]
+ }
+]

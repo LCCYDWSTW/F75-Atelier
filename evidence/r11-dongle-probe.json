@@ -1,0 +1,17 @@
+{
+ "time": "2026-12-01T14:51:16",
+ "interface": {
+  "path": "\\\\?\\hid#vid_3554&pid_fa09&mi_01&col01#9&25dd74a4&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+  "vid": "3554",
+  "pid": "fa09",
+  "usage_page": 65282,
+  "usage": 2,
+  "caps": {
+   "in": 20,
+   "out": 20,
+   "feature": 0
+  }
+ },
+ "online": false,
+ "note": "asleep-or-not-in-24g"
+}

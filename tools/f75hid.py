@@ -189,3 +189,103 @@ class HidDevice:
 
     def __exit__(self, *a):
         self.close()
+
+# ---------------------------------------------------------------- 重叠 I/O
+FILE_FLAG_OVERLAPPED = 0x40000000
+ERROR_IO_PENDING = 997
+WAIT_OBJECT_0 = 0
+WAIT_TIMEOUT = 258
+
+class OVERLAPPED(ctypes.Structure):
+    _fields_ = [('Internal', ctypes.c_void_p), ('InternalHigh', ctypes.c_void_p),
+                ('Offset', w.DWORD), ('OffsetHigh', w.DWORD), ('hEvent', w.HANDLE)]
+
+kernel32.CreateEventW.restype = w.HANDLE
+kernel32.CreateEventW.argtypes = [ctypes.c_void_p, w.BOOL, w.BOOL, w.LPCWSTR]
+kernel32.WaitForSingleObject.argtypes = [w.HANDLE, w.DWORD]
+kernel32.WaitForSingleObject.restype = w.DWORD
+kernel32.GetOverlappedResult.argtypes = [w.HANDLE, ctypes.POINTER(OVERLAPPED),
+                                         ctypes.POINTER(w.DWORD), w.BOOL]
+kernel32.GetOverlappedResult.restype = w.BOOL
+kernel32.CancelIoEx.argtypes = [w.HANDLE, ctypes.POINTER(OVERLAPPED)]
+kernel32.CancelIoEx.restype = w.BOOL
+kernel32.ResetEvent.argtypes = [w.HANDLE]
+
+
+class OverlappedHid:
+    """重叠 I/O 版本：解决 2.4G vendor 接口上 WriteFile/ReadFile 永久阻塞的问题。
+    设备必须用 FILE_FLAG_OVERLAPPED 打开。"""
+
+    def __init__(self, path):
+        self.path = path
+        self.handle = kernel32.CreateFileW(path, GENERIC_READ | GENERIC_WRITE,
+                                           FILE_SHARE_READ | FILE_SHARE_WRITE,
+                                           None, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, None)
+        if not self.handle or self.handle == w.HANDLE(-1).value:
+            raise OSError('CreateFile(overlapped) failed: %d' % ctypes.get_last_error())
+        self.caps = self._caps()
+
+    def _caps(self):
+        pp = ctypes.c_void_p()
+        if not hid.HidD_GetPreparsedData(self.handle, ctypes.byref(pp)):
+            return {}
+        c = HIDP_CAPS()
+        hid.HidP_GetCaps(pp, ctypes.byref(c))
+        hid.HidD_FreePreparsedData(pp)
+        return {'in': c.InputReportByteLength, 'out': c.OutputReportByteLength,
+                'feature': c.FeatureReportByteLength,
+                'usage': c.Usage, 'usage_page': c.UsagePage}
+
+    def write(self, data, timeout_ms=800):
+        ev = kernel32.CreateEventW(None, True, False, None)
+        ov = OVERLAPPED()
+        ov.hEvent = ev
+        buf = ctypes.create_string_buffer(bytes(data), len(data))
+        n = w.DWORD(0)
+        ok = kernel32.WriteFile(self.handle, buf, len(data), ctypes.byref(n), ctypes.byref(ov))
+        if not ok:
+            err = ctypes.get_last_error()
+            if err != ERROR_IO_PENDING:
+                kernel32.CloseHandle(ev)
+                raise OSError('WriteFile failed: %d' % err)
+            rc = kernel32.WaitForSingleObject(ev, timeout_ms)
+            if rc == WAIT_TIMEOUT:
+                kernel32.CancelIoEx(self.handle, ctypes.byref(ov))
+                kernel32.WaitForSingleObject(ev, 200)
+                kernel32.CloseHandle(ev)
+                raise TimeoutError('写超时（%d ms）' % timeout_ms)
+            if not kernel32.GetOverlappedResult(self.handle, ctypes.byref(ov), ctypes.byref(n), False):
+                kernel32.CloseHandle(ev)
+                raise OSError('GetOverlappedResult(write) failed: %d' % ctypes.get_last_error())
+        kernel32.CloseHandle(ev)
+        return n.value
+
+    def read(self, length, timeout_ms=800):
+        ev = kernel32.CreateEventW(None, True, False, None)
+        ov = OVERLAPPED()
+        ov.hEvent = ev
+        buf = ctypes.create_string_buffer(length)
+        n = w.DWORD(0)
+        ok = kernel32.ReadFile(self.handle, buf, length, ctypes.byref(n), ctypes.byref(ov))
+        if not ok:
+            err = ctypes.get_last_error()
+            if err != ERROR_IO_PENDING:
+                kernel32.CloseHandle(ev)
+                raise OSError('ReadFile failed: %d' % err)
+            rc = kernel32.WaitForSingleObject(ev, timeout_ms)
+            if rc == WAIT_TIMEOUT:
+                kernel32.CancelIoEx(self.handle, ctypes.byref(ov))
+                kernel32.WaitForSingleObject(ev, 200)
+                kernel32.CloseHandle(ev)
+                raise TimeoutError('读超时（%d ms）' % timeout_ms)
+            if not kernel32.GetOverlappedResult(self.handle, ctypes.byref(ov), ctypes.byref(n), False):
+                kernel32.CloseHandle(ev)
+                raise OSError('GetOverlappedResult(read) failed: %d' % ctypes.get_last_error())
+        data = bytes(buf.raw[:n.value])
+        kernel32.CloseHandle(ev)
+        return data
+
+    def close(self):
+        if self.handle:
+            kernel32.CloseHandle(self.handle)
+            self.handle = None

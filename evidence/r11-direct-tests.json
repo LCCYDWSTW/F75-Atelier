@@ -1,0 +1,46 @@
+{
+ "time": "2026-12-01T14:41:39",
+ "channel": "0x08 direct",
+ "before": {
+  "led_mode": 8,
+  "led_hex": "0003030200000404070008200100000000000000020100ff0200000001000301",
+  "colors_nonzero": 9,
+  "palette_head": "0000ff0000000000000000ff00000000ffff000000"
+ },
+ "frames": {
+  "single_red": {
+   "ok": true,
+   "nonblack": 1
+  },
+  "single_green": {
+   "ok": true,
+   "nonblack": 1
+  },
+  "single_blue": {
+   "ok": true,
+   "nonblack": 1
+  },
+  "all_white": {
+   "ok": true,
+   "nonblack": 126
+  },
+  "all_off": {
+   "ok": true,
+   "nonblack": 0
+  }
+ },
+ "soak": {
+  "frames": 219,
+  "seconds": 10.0,
+  "hz": 21.9
+ },
+ "after": {
+  "led_mode": 8,
+  "led_hex": "0003030200000404070008200100000000000000020100ff0200000001000301",
+  "colors_nonzero": 9,
+  "palette_head": "0000ff0000000000000000ff00000000ffff000000"
+ },
+ "led_unchanged": true,
+ "colors_unchanged": true,
+ "palette_unchanged": true
+}
