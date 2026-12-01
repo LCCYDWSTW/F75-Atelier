@@ -1,0 +1,62 @@
+{
+ "time": "2026-12-01T21:51:47",
+ "results": [
+  {
+   "test": "keys-off+strip-red",
+   "ok": true,
+   "detail": "key0=000000 strip1=ff0000"
+  },
+  {
+   "test": "keys-white+strip-off",
+   "ok": true,
+   "detail": "key0=ffffff strip1=000000"
+  },
+  {
+   "test": "independent-colors",
+   "ok": true,
+   "detail": "key0=0000ff strip1=00ff00"
+  },
+  {
+   "test": "strip-brightness",
+   "ok": true,
+   "detail": "strip1=550000"
+  },
+  {
+   "test": "strip-11-colors",
+   "ok": true,
+   "detail": "ff0000 ff7f00 ffff00 00ff00 00ffff 0000ff 7f00ff ff00ff ffffff 888888 222222"
+  },
+  {
+   "test": "strip-gradient",
+   "ok": true,
+   "detail": "1=ff0000 11=330000"
+  },
+  {
+   "test": "strip-dynamic-rainbow",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "test": "strip-dynamic-breathing",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "test": "strip-dynamic-wave",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "test": "strip-dynamic-flow",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "test": "wireless-packets",
+   "ok": true,
+   "detail": "link=dongle pkts=413 lastMs=185"
+  }
+ ],
+ "passed": 11,
+ "total": 11
+}

@@ -474,6 +474,7 @@ namespace F75.Tray
             if (req.QueryString["t"] != _token) { Fail(res, 403, "bad token"); return; }
 
             if (path == "/api/ui/v1/state") { Write(res, OkState(), "application/json; charset=utf-8"); return; }
+            if (path == "/api/ui/v1/frame") { Write(res, "{\"ok\":true,\"frame\":\"" + _adapter.FrameHex() + "\"}", "application/json; charset=utf-8"); return; }
             if (path == "/api/ui/v1/command")
             {
                 if (req.HttpMethod != "POST") { Fail(res, 405, "POST only"); return; }
@@ -498,7 +499,7 @@ namespace F75.Tray
                 var root = JsonNode.Parse(body) as JsonObject;
                 if (root == null) { FailJson(res, "命令必须是 JSON 对象"); return; }
                 foreach (var kv in root)
-                    if (kv.Key != "kind" && kv.Key != "patch" && kv.Key != "id" && kv.Key != "name" && kv.Key != "settings")
+                    if (kv.Key != "kind" && kv.Key != "patch" && kv.Key != "id" && kv.Key != "name" && kv.Key != "settings" && kv.Key != "strip")
                     { FailJson(res, "未知字段：" + kv.Key); return; }
                 string kind = root["kind"]?.GetValue<string>();
                 if (string.IsNullOrEmpty(kind)) { FailJson(res, "缺少 kind"); return; }
@@ -514,6 +515,16 @@ namespace F75.Tray
                             if (Array.IndexOf(new[] { "on", "brightness", "speed", "effect", "color", "perKey", "clearPerKey" }, kv.Key) < 0)
                             { FailJson(res, "未知 patch 字段：" + kv.Key); return; }
                         r = _adapter.Patch(patch);
+                        break;
+                    }
+                    case "strip":
+                    {
+                        var strip = root["strip"] as JsonObject;
+                        if (strip == null) { FailJson(res, "strip 必须是对象"); return; }
+                        foreach (var kv in strip)
+                            if (Array.IndexOf(new[] { "enabled", "color", "brightness", "speed", "effect", "perLed", "clearPerLed", "restoreFirmware" }, kv.Key) < 0)
+                            { FailJson(res, "未知 strip 字段：" + kv.Key); return; }
+                        r = _adapter.PatchStrip(strip);
                         break;
                     }
                     case "release": r = _adapter.Release(); break;

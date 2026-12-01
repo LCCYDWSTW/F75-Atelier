@@ -29,6 +29,10 @@ namespace F75.Tray
         };
         static readonly HashSet<int> KeyIdSet = new HashSet<int>(KeyIds);
 
+        /// 竖条灯：Esc(0) 与 F1(12) 之间的 11 颗 RGB 灯珠
+        public static readonly int[] StripIds = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
+        static readonly HashSet<int> StripIdSet = new HashSet<int>(StripIds);
+
         readonly object _lock = new object();
         readonly List<byte[]> _frame = new List<byte[]>(Slots);
         readonly Random _rnd = new Random(20261201);
@@ -57,6 +61,15 @@ namespace F75.Tray
         volatile bool _rfOnline;
         Thread _rfPoll;
         long _lastWirelessTick;
+        public bool StripEnabled = false;
+        public string StripColor = "#8ad0e0";
+        public int StripBrightness = 6;
+        public string StripEffect = "solid";
+        public int StripSpeed = 2;
+        public int FirmwareEffect = -1;      // 0x12 读数：0=关 1=快闪 3=常亮 -1=未知
+        public string StripError = "";
+        readonly Dictionary<int, string> _stripPerLed = new Dictionary<int, string>();
+
         public int WirelessFps = 10;
         public long WirelessPackets;      // 实际发出的 20 字节包数
         public long LastWirelessMs;       // 上一帧无线发送耗时
@@ -249,6 +262,72 @@ namespace F75.Tray
             return Result.Good();
         }
 
+        static readonly string[] StripEffects = { "solid", "perKey", "gradient", "breathing", "rainbow", "wave", "flow" };
+
+        /// 竖条灯独立控制（1..11）。不触碰 0x12、不写配置块。
+        public Result PatchStrip(JsonObject s)
+        {
+            lock (_lock)
+            {
+                if (!_online) return Result.Fail("键盘未连接，命令未发送");
+                try
+                {
+                    if (s.TryGetPropertyValue("enabled", out var en) && en != null) StripEnabled = en.GetValue<bool>();
+                    if (s.TryGetPropertyValue("color", out var co) && co != null)
+                    {
+                        string c = NormalizeColor(co.GetValue<string>());
+                        if (c == null) return Result.Fail("竖条颜色必须是 #rrggbb");
+                        StripColor = c;
+                    }
+                    if (s.TryGetPropertyValue("brightness", out var br) && br != null)
+                    {
+                        int v = br.GetValue<int>();
+                        if (v < 0 || v > 9) return Result.Fail("竖条亮度超出 0..9");
+                        StripBrightness = v;
+                    }
+                    if (s.TryGetPropertyValue("speed", out var sp) && sp != null)
+                    {
+                        int v = sp.GetValue<int>();
+                        if (v < 0 || v > 4) return Result.Fail("竖条速度超出 0..4");
+                        StripSpeed = v;
+                    }
+                    if (s.TryGetPropertyValue("effect", out var ef) && ef != null)
+                    {
+                        string e = ef.GetValue<string>();
+                        if (Array.IndexOf(StripEffects, e) < 0) return Result.Fail("未知竖条灯效：" + e);
+                        StripEffect = e;
+                    }
+                    if (s.TryGetPropertyValue("clearPerLed", out var cp) && cp != null && cp.GetValue<bool>())
+                        _stripPerLed.Clear();
+                    if (s.TryGetPropertyValue("perLed", out var pl) && pl is JsonObject po)
+                    {
+                        foreach (var kv in po)
+                        {
+                            if (!int.TryParse(kv.Key, out int id) || !StripIdSet.Contains(id))
+                                return Result.Fail("竖条灯位必须是 1..11：" + kv.Key);
+                            string c = NormalizeColor(kv.Value?.GetValue<string>());
+                            if (c == null) return Result.Fail("竖条灯位颜色非法：" + kv.Key);
+                            _stripPerLed[id] = c;
+                        }
+                        if (!s.ContainsKey("effect")) StripEffect = "perKey";
+                    }
+                    if (s.TryGetPropertyValue("restoreFirmware", out var rf) && rf != null && rf.GetValue<bool>())
+                    {
+                        StripEnabled = false;
+                        _stripPerLed.Clear();
+                    }
+                    StripError = "";
+                }
+                catch (Exception ex) { return Result.Fail("竖条命令格式错误：" + ex.Message); }
+                _owner = "host";
+                _revision++;
+                RenderStatic();
+                Push();
+            }
+            Raise();
+            return Result.Good();
+        }
+
         public Result Release()
         {
             lock (_lock)
@@ -294,6 +373,21 @@ namespace F75.Tray
         }
 
         // ------------------------------------------------------------ 状态
+        /// 诊断/测试用：当前 126 槽帧缓冲（每槽 RGB 十六进制拼接）
+        public string FrameHex()
+        {
+            lock (_frame)
+            {
+                var sb = new System.Text.StringBuilder(Slots * 6);
+                for (int i = 0; i < Slots; i++)
+                {
+                    var c = _frame[i];
+                    sb.Append(c[0].ToString("x2")).Append(c[1].ToString("x2")).Append(c[2].ToString("x2"));
+                }
+                return sb.ToString();
+            }
+        }
+
         public string StateJson()
         {
             lock (_lock)
@@ -328,6 +422,17 @@ namespace F75.Tray
                 sb.Append(",\"wirelessPackets\":").Append(WirelessPackets);
                 sb.Append(",\"lastWirelessMs\":").Append(LastWirelessMs);
                 sb.Append(",\"rfOnline\":").Append(_rfOnline ? "true" : "false");
+                sb.Append(",\"strip\":{\"enabled\":").Append(StripEnabled ? "true" : "false");
+                sb.Append(",\"color\":\"").Append(StripColor).Append("\"");
+                sb.Append(",\"brightness\":").Append(StripBrightness);
+                sb.Append(",\"effect\":\"").Append(StripEffect).Append("\"");
+                sb.Append(",\"speed\":").Append(StripSpeed);
+                sb.Append(",\"firmwareEffect\":").Append(FirmwareEffect);
+                sb.Append(",\"firmwareOverride\":").Append(FirmwareEffect > 0 ? "true" : "false");
+                sb.Append(",\"perLed\":{");
+                bool pf = true;
+                foreach (var kv in _stripPerLed) { if (!pf) sb.Append(','); pf = false; sb.Append('"').Append(kv.Key).Append("\":\"").Append(kv.Value).Append('"'); }
+                sb.Append("},\"error\":\"").Append(Esc(StripError)).Append("\"}");
                 sb.Append(",\"lastError\":\"").Append(Esc(LastError)).Append("\"");
                 sb.Append('}');
                 return sb.ToString();
@@ -349,8 +454,75 @@ namespace F75.Tray
                     if (_perKey.TryGetValue(id, out var hex)) _frame[id] = Scale(ParseRgb(hex), k);
                     else _frame[id] = new byte[] { baseC[0], baseC[1], baseC[2] };
                 }
+                RenderStripStatic();
                 foreach (var kv in _raw)
                     if (kv.Key >= 0 && kv.Key < Slots) _frame[kv.Key] = Scale(ParseRgb(kv.Value), k);
+            }
+        }
+
+        void RenderStripStatic()
+        {
+            if (!StripEnabled)
+            {
+                foreach (int id in StripIds) _frame[id] = new byte[] { 0, 0, 0 };
+                return;
+            }
+            double k = StripBrightness / 9.0;
+            var baseC = Scale(ParseRgb(StripColor), k);
+            for (int i = 0; i < StripIds.Length; i++)
+            {
+                int id = StripIds[i];
+                if (StripEffect == "perKey" && _stripPerLed.TryGetValue(id, out var hex))
+                    _frame[id] = Scale(ParseRgb(hex), k);
+                else if (StripEffect == "gradient")
+                {
+                    double t = StripIds.Length <= 1 ? 0 : i / (double)(StripIds.Length - 1);
+                    _frame[id] = Scale(ParseRgb(StripColor), k * (1.0 - 0.8 * t));
+                }
+                else _frame[id] = new byte[] { baseC[0], baseC[1], baseC[2] };
+            }
+        }
+
+        static bool IsStripDynamic(string e)
+        {
+            return e == "breathing" || e == "rainbow" || e == "wave" || e == "flow";
+        }
+
+        void RenderStripDynamic()
+        {
+            if (!StripEnabled) { foreach (int id in StripIds) _frame[id] = new byte[] { 0, 0, 0 }; return; }
+            double k = StripBrightness / 9.0;
+            var baseC = ParseRgb(StripColor);
+            int n = StripIds.Length;
+            double speed = 0.6 + StripSpeed * 0.35;
+            for (int i = 0; i < n; i++)
+            {
+                int id = StripIds[i];
+                byte[] c;
+                switch (StripEffect)
+                {
+                    case "breathing":
+                        c = Scale(baseC, k * (0.3 + 0.7 * (0.5 + 0.5 * Math.Sin(_phase * 2.0 * speed))));
+                        break;
+                    case "rainbow":
+                        c = Scale(Hsv((i / (double)n + _phase * 0.08 * speed) % 1.0), k);
+                        break;
+                    case "wave":
+                        c = Scale(baseC, k * (0.15 + 0.85 * Math.Max(0, Math.Sin(_phase * 1.6 * speed - i * 0.55))));
+                        break;
+                    case "flow":
+                    {
+                        double pos = (_phase * 0.9 * speed) % (n + 3);
+                        double d = Math.Abs(i - pos);
+                        double v = d < 2.5 ? (1.0 - d / 2.5) : 0.06;
+                        c = Scale(baseC, k * v);
+                        break;
+                    }
+                    default:
+                        c = Scale(baseC, k);
+                        break;
+                }
+                _frame[id] = c;
             }
         }
 
@@ -401,6 +573,7 @@ namespace F75.Tray
                     }
                     _frame[id] = c;
                 }
+                if (IsStripDynamic(StripEffect)) RenderStripDynamic(); else RenderStripStatic();
                 foreach (var kv in _raw)
                     if (kv.Key >= 0 && kv.Key < Slots) _frame[kv.Key] = Scale(ParseRgb(kv.Value), k);
             }
@@ -437,17 +610,41 @@ namespace F75.Tray
             return e == "breathing" || e == "rainbow" || e == "wave" || e == "starlight";
         }
 
+        long _lastFwRead;
+
+        void RefreshFirmwareEffect()
+        {
+            if (DateTime.UtcNow.Ticks - _lastFwRead < TimeSpan.TicksPerSecond * 5) return;
+            _lastFwRead = DateTime.UtcNow.Ticks;
+            var dev = _device;
+            if (dev == null || _ioLock == null) return;
+            try
+            {
+                byte[] b;
+                lock (_ioLock) b = dev.Transport.ReadLed();
+                if (b != null && b.Length > 0x12)
+                {
+                    int v = b[0x12];
+                    if (v != FirmwareEffect) { FirmwareEffect = v; Raise(); }
+                }
+            }
+            catch (Exception) { }
+        }
+
         void Tick()
         {
             while (!_stop)
             {
                 Thread.Sleep(33);
+                try { RefreshFirmwareEffect(); } catch (Exception) { }
                 try
                 {
                     bool needDyn, needKeep;
                     lock (_lock)
                     {
-                        needDyn = _owner == "host" && _online && _on && IsDynamic(_effect);
+                        bool keysDyn = _on && IsDynamic(_effect);
+                        bool stripDyn = StripEnabled && IsStripDynamic(StripEffect);
+                        needDyn = _owner == "host" && _online && (keysDyn || stripDyn);
                         needKeep = _owner == "host" && _online && _device != null && _device.Kind == LinkKind.Dongle;
                     }
                     if (needDyn)
