@@ -1,0 +1,7 @@
+research/_faizasta/
+research/_trueig/
+research/*.zip
+__pycache__/
+tools/_dbg.py
+__pycache__/*.pyc
+research/_raw/

@@ -1,0 +1,903 @@
+{
+ "all_count": 34,
+ "candidates": [
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2f&mi_02#9&308c7f1&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2f",
+   "version": "0177",
+   "product": "Wireless-Receiver",
+   "manufacturer": "SSCYPL",
+   "serial": "",
+   "usage_page": 65519,
+   "usage": 0,
+   "caps": {
+    "in": 64,
+    "out": 64,
+    "feature": 64
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_258a&pid_010c&mi_00#9&3b053f5&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}\\kbd",
+   "vid": "258a",
+   "pid": "010c",
+   "version": "1100",
+   "product": "Gaming Keyboard",
+   "manufacturer": "BY Tech",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 6,
+   "caps": {
+    "in": 9,
+    "out": 2,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_258a&pid_010c&mi_01&col06#9&f7fc849&0&0005#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "258a",
+   "pid": "010c",
+   "version": "1100",
+   "product": "Gaming Keyboard",
+   "manufacturer": "BY Tech",
+   "serial": "",
+   "usage_page": 65280,
+   "usage": 1,
+   "caps": {
+    "in": 8,
+    "out": 0,
+    "feature": 520
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2e&mi_01&col02#9&37aec72a&0&0001#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2e",
+   "version": "0134",
+   "product": "USB Gaming Mouse",
+   "manufacturer": "XCTECH",
+   "serial": "",
+   "usage_page": 12,
+   "usage": 1,
+   "caps": {
+    "in": 3,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2e&mi_01&col03#9&37aec72a&0&0002#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2e",
+   "version": "0134",
+   "product": "USB Gaming Mouse",
+   "manufacturer": "XCTECH",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 0,
+   "caps": {
+    "in": 33,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_258a&pid_010c&mi_01&col01#9&f7fc849&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "258a",
+   "pid": "010c",
+   "version": "1100",
+   "product": "Gaming Keyboard",
+   "manufacturer": "BY Tech",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 128,
+   "caps": {
+    "in": 2,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2e&mi_01&col04#9&37aec72a&0&0003#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2e",
+   "version": "0134",
+   "product": "USB Gaming Mouse",
+   "manufacturer": "XCTECH",
+   "serial": "",
+   "usage_page": 65280,
+   "usage": 1,
+   "caps": {
+    "in": 0,
+    "out": 0,
+    "feature": 33
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_258a&pid_010c&mi_01&col07#9&f7fc849&0&0006#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "258a",
+   "pid": "010c",
+   "version": "1100",
+   "product": "Gaming Keyboard",
+   "manufacturer": "BY Tech",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 2,
+   "caps": {
+    "in": 8,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2f&mi_01&col02#9&20ce75d1&0&0001#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2f",
+   "version": "0177",
+   "product": "Wireless-Receiver",
+   "manufacturer": "SSCYPL",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 128,
+   "caps": {
+    "in": 2,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2f&mi_00#9&90ae98c&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2f",
+   "version": "0177",
+   "product": "Wireless-Receiver",
+   "manufacturer": "SSCYPL",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 2,
+   "caps": {
+    "in": 8,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2f&mi_01&col03#9&20ce75d1&0&0002#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2f",
+   "version": "0177",
+   "product": "Wireless-Receiver",
+   "manufacturer": "SSCYPL",
+   "serial": "",
+   "usage_page": 12,
+   "usage": 1,
+   "caps": {
+    "in": 3,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_258a&pid_010c&mi_01&col02#9&f7fc849&0&0001#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "258a",
+   "pid": "010c",
+   "version": "1100",
+   "product": "Gaming Keyboard",
+   "manufacturer": "BY Tech",
+   "serial": "",
+   "usage_page": 12,
+   "usage": 1,
+   "caps": {
+    "in": 3,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2f&mi_01&col04#9&20ce75d1&0&0003#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2f",
+   "version": "0177",
+   "product": "Wireless-Receiver",
+   "manufacturer": "SSCYPL",
+   "serial": "",
+   "usage_page": 65280,
+   "usage": 1,
+   "caps": {
+    "in": 0,
+    "out": 0,
+    "feature": 33
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_258a&pid_010c&mi_01&col04#9&f7fc849&0&0003#{4d1e55b2-f16f-11cf-88cb-001111000030}\\kbd",
+   "vid": "258a",
+   "pid": "010c",
+   "version": "1100",
+   "product": "Gaming Keyboard",
+   "manufacturer": "BY Tech",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 6,
+   "caps": {
+    "in": 16,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2e&mi_02#9&2d446706&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2e",
+   "version": "0134",
+   "product": "USB Gaming Mouse",
+   "manufacturer": "XCTECH",
+   "serial": "",
+   "usage_page": 65519,
+   "usage": 0,
+   "caps": {
+    "in": 64,
+    "out": 64,
+    "feature": 64
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2f&mi_01&col05#9&20ce75d1&0&0004#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2f",
+   "version": "0177",
+   "product": "Wireless-Receiver",
+   "manufacturer": "SSCYPL",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 0,
+   "caps": {
+    "in": 0,
+    "out": 0,
+    "feature": 8
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2f&mi_01&col06#9&20ce75d1&0&0005#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2f",
+   "version": "0177",
+   "product": "Wireless-Receiver",
+   "manufacturer": "SSCYPL",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 0,
+   "caps": {
+    "in": 33,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_258a&pid_010c&mi_01&col03#9&f7fc849&0&0002#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "258a",
+   "pid": "010c",
+   "version": "1100",
+   "product": "Gaming Keyboard",
+   "manufacturer": "BY Tech",
+   "serial": "",
+   "usage_page": 65280,
+   "usage": 1,
+   "caps": {
+    "in": 4,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2f&mi_01&col01#9&20ce75d1&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}\\kbd",
+   "vid": "248a",
+   "pid": "5b2f",
+   "version": "0177",
+   "product": "Wireless-Receiver",
+   "manufacturer": "SSCYPL",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 6,
+   "caps": {
+    "in": 8,
+    "out": 2,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2e&mi_00#9&13d78968&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2e",
+   "version": "0134",
+   "product": "USB Gaming Mouse",
+   "manufacturer": "XCTECH",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 2,
+   "caps": {
+    "in": 8,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2e&mi_01&col01#9&37aec72a&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}\\kbd",
+   "vid": "248a",
+   "pid": "5b2e",
+   "version": "0134",
+   "product": "USB Gaming Mouse",
+   "manufacturer": "XCTECH",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 6,
+   "caps": {
+    "in": 8,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_258a&pid_010c&mi_01&col05#9&f7fc849&0&0004#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "258a",
+   "pid": "010c",
+   "version": "1100",
+   "product": "Gaming Keyboard",
+   "manufacturer": "BY Tech",
+   "serial": "",
+   "usage_page": 65280,
+   "usage": 1,
+   "caps": {
+    "in": 0,
+    "out": 0,
+    "feature": 6
+   }
+  }
+ ],
+ "all": [
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2f&mi_02#9&308c7f1&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2f",
+   "version": "0177",
+   "product": "Wireless-Receiver",
+   "manufacturer": "SSCYPL",
+   "serial": "",
+   "usage_page": 65519,
+   "usage": 0,
+   "caps": {
+    "in": 64,
+    "out": 64,
+    "feature": 64
+   }
+  },
+  {
+   "path": "\\\\?\\hid#ite5570#4&23012347&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "048d",
+   "pid": "8051",
+   "version": "0000",
+   "product": "HIDI2C Device",
+   "manufacturer": "Microsoft",
+   "serial": "9999",
+   "usage_page": 1,
+   "usage": 12,
+   "caps": {
+    "in": 2,
+    "out": 2,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_258a&pid_010c&mi_00#9&3b053f5&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}\\kbd",
+   "vid": "258a",
+   "pid": "010c",
+   "version": "1100",
+   "product": "Gaming Keyboard",
+   "manufacturer": "BY Tech",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 6,
+   "caps": {
+    "in": 9,
+    "out": 2,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#gvinput&col01#1&2d595ca7&1&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "00ff",
+   "pid": "bacc",
+   "version": "0001",
+   "product": "Virtual Multitouch Device",
+   "manufacturer": "DJP Inc.",
+   "serial": "123123123",
+   "usage_page": 1,
+   "usage": 2,
+   "caps": {
+    "in": 7,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#gvinput&col02#1&2d595ca7&1&0001#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "00ff",
+   "pid": "bacc",
+   "version": "0001",
+   "product": "Virtual Multitouch Device",
+   "manufacturer": "DJP Inc.",
+   "serial": "123123123",
+   "usage_page": 1,
+   "usage": 2,
+   "caps": {
+    "in": 5,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_258a&pid_010c&mi_01&col06#9&f7fc849&0&0005#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "258a",
+   "pid": "010c",
+   "version": "1100",
+   "product": "Gaming Keyboard",
+   "manufacturer": "BY Tech",
+   "serial": "",
+   "usage_page": 65280,
+   "usage": 1,
+   "caps": {
+    "in": 8,
+    "out": 0,
+    "feature": 520
+   }
+  },
+  {
+   "path": "\\\\?\\hid#gvinput&col04#1&2d595ca7&1&0003#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "00ff",
+   "pid": "bacc",
+   "version": "0001",
+   "product": "Virtual Multitouch Device",
+   "manufacturer": "DJP Inc.",
+   "serial": "123123123",
+   "usage_page": 65518,
+   "usage": 204,
+   "caps": {
+    "in": 65,
+    "out": 65,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#hid_device_system_vhf#5&2b6931e2&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "045e",
+   "pid": "0111",
+   "version": "0001",
+   "product": "HID VHF Driver",
+   "manufacturer": "Microsoft",
+   "serial": "1.0",
+   "usage_page": 64000,
+   "usage": 245,
+   "caps": {
+    "in": 17,
+    "out": 61,
+    "feature": 61
+   }
+  },
+  {
+   "path": "\\\\?\\hid#gvinput&col05#1&2d595ca7&1&0004#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "00ff",
+   "pid": "bacc",
+   "version": "0001",
+   "product": "Virtual Multitouch Device",
+   "manufacturer": "DJP Inc.",
+   "serial": "123123123",
+   "usage_page": 65450,
+   "usage": 187,
+   "caps": {
+    "in": 33,
+    "out": 65,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2e&mi_01&col02#9&37aec72a&0&0001#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2e",
+   "version": "0134",
+   "product": "USB Gaming Mouse",
+   "manufacturer": "XCTECH",
+   "serial": "",
+   "usage_page": 12,
+   "usage": 1,
+   "caps": {
+    "in": 3,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2e&mi_01&col03#9&37aec72a&0&0002#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2e",
+   "version": "0134",
+   "product": "USB Gaming Mouse",
+   "manufacturer": "XCTECH",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 0,
+   "caps": {
+    "in": 33,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_258a&pid_010c&mi_01&col01#9&f7fc849&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "258a",
+   "pid": "010c",
+   "version": "1100",
+   "product": "Gaming Keyboard",
+   "manufacturer": "BY Tech",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 128,
+   "caps": {
+    "in": 2,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#asup1205&col01#4&1daeddd1&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "093a",
+   "pid": "2008",
+   "version": "0c02",
+   "product": "HIDI2C Device",
+   "manufacturer": "Microsoft",
+   "serial": "9999",
+   "usage_page": 1,
+   "usage": 2,
+   "caps": {
+    "in": 5,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2e&mi_01&col04#9&37aec72a&0&0003#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2e",
+   "version": "0134",
+   "product": "USB Gaming Mouse",
+   "manufacturer": "XCTECH",
+   "serial": "",
+   "usage_page": 65280,
+   "usage": 1,
+   "caps": {
+    "in": 0,
+    "out": 0,
+    "feature": 33
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_258a&pid_010c&mi_01&col07#9&f7fc849&0&0006#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "258a",
+   "pid": "010c",
+   "version": "1100",
+   "product": "Gaming Keyboard",
+   "manufacturer": "BY Tech",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 2,
+   "caps": {
+    "in": 8,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#asup1205&col02#4&1daeddd1&0&0001#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "093a",
+   "pid": "2008",
+   "version": "0c02",
+   "product": "HIDI2C Device",
+   "manufacturer": "Microsoft",
+   "serial": "9999",
+   "usage_page": 13,
+   "usage": 5,
+   "caps": {
+    "in": 16,
+    "out": 0,
+    "feature": 257
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2f&mi_01&col02#9&20ce75d1&0&0001#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2f",
+   "version": "0177",
+   "product": "Wireless-Receiver",
+   "manufacturer": "SSCYPL",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 128,
+   "caps": {
+    "in": 2,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#asup1205&col03#4&1daeddd1&0&0002#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "093a",
+   "pid": "2008",
+   "version": "0c02",
+   "product": "HIDI2C Device",
+   "manufacturer": "Microsoft",
+   "serial": "9999",
+   "usage_page": 13,
+   "usage": 14,
+   "caps": {
+    "in": 0,
+    "out": 0,
+    "feature": 2
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2f&mi_00#9&90ae98c&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2f",
+   "version": "0177",
+   "product": "Wireless-Receiver",
+   "manufacturer": "SSCYPL",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 2,
+   "caps": {
+    "in": 8,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2f&mi_01&col03#9&20ce75d1&0&0002#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2f",
+   "version": "0177",
+   "product": "Wireless-Receiver",
+   "manufacturer": "SSCYPL",
+   "serial": "",
+   "usage_page": 12,
+   "usage": 1,
+   "caps": {
+    "in": 3,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#asup1205&col04#4&1daeddd1&0&0003#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "093a",
+   "pid": "2008",
+   "version": "0c02",
+   "product": "HIDI2C Device",
+   "manufacturer": "Microsoft",
+   "serial": "9999",
+   "usage_page": 65280,
+   "usage": 1,
+   "caps": {
+    "in": 0,
+    "out": 0,
+    "feature": 257
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_258a&pid_010c&mi_01&col02#9&f7fc849&0&0001#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "258a",
+   "pid": "010c",
+   "version": "1100",
+   "product": "Gaming Keyboard",
+   "manufacturer": "BY Tech",
+   "serial": "",
+   "usage_page": 12,
+   "usage": 1,
+   "caps": {
+    "in": 3,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2f&mi_01&col04#9&20ce75d1&0&0003#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2f",
+   "version": "0177",
+   "product": "Wireless-Receiver",
+   "manufacturer": "SSCYPL",
+   "serial": "",
+   "usage_page": 65280,
+   "usage": 1,
+   "caps": {
+    "in": 0,
+    "out": 0,
+    "feature": 33
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_258a&pid_010c&mi_01&col04#9&f7fc849&0&0003#{4d1e55b2-f16f-11cf-88cb-001111000030}\\kbd",
+   "vid": "258a",
+   "pid": "010c",
+   "version": "1100",
+   "product": "Gaming Keyboard",
+   "manufacturer": "BY Tech",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 6,
+   "caps": {
+    "in": 16,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2e&mi_02#9&2d446706&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2e",
+   "version": "0134",
+   "product": "USB Gaming Mouse",
+   "manufacturer": "XCTECH",
+   "serial": "",
+   "usage_page": 65519,
+   "usage": 0,
+   "caps": {
+    "in": 64,
+    "out": 64,
+    "feature": 64
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2f&mi_01&col05#9&20ce75d1&0&0004#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2f",
+   "version": "0177",
+   "product": "Wireless-Receiver",
+   "manufacturer": "SSCYPL",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 0,
+   "caps": {
+    "in": 0,
+    "out": 0,
+    "feature": 8
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2f&mi_01&col06#9&20ce75d1&0&0005#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2f",
+   "version": "0177",
+   "product": "Wireless-Receiver",
+   "manufacturer": "SSCYPL",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 0,
+   "caps": {
+    "in": 33,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_258a&pid_010c&mi_01&col03#9&f7fc849&0&0002#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "258a",
+   "pid": "010c",
+   "version": "1100",
+   "product": "Gaming Keyboard",
+   "manufacturer": "BY Tech",
+   "serial": "",
+   "usage_page": 65280,
+   "usage": 1,
+   "caps": {
+    "in": 4,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2f&mi_01&col01#9&20ce75d1&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}\\kbd",
+   "vid": "248a",
+   "pid": "5b2f",
+   "version": "0177",
+   "product": "Wireless-Receiver",
+   "manufacturer": "SSCYPL",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 6,
+   "caps": {
+    "in": 8,
+    "out": 2,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#hid_device_system_vhf#5&358e3837&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "045e",
+   "pid": "0111",
+   "version": "0001",
+   "product": "HID VHF Driver",
+   "manufacturer": "Microsoft",
+   "serial": "1.0",
+   "usage_page": 64000,
+   "usage": 245,
+   "caps": {
+    "in": 17,
+    "out": 61,
+    "feature": 61
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2e&mi_00#9&13d78968&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "248a",
+   "pid": "5b2e",
+   "version": "0134",
+   "product": "USB Gaming Mouse",
+   "manufacturer": "XCTECH",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 2,
+   "caps": {
+    "in": 8,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_248a&pid_5b2e&mi_01&col01#9&37aec72a&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}\\kbd",
+   "vid": "248a",
+   "pid": "5b2e",
+   "version": "0134",
+   "product": "USB Gaming Mouse",
+   "manufacturer": "XCTECH",
+   "serial": "",
+   "usage_page": 1,
+   "usage": 6,
+   "caps": {
+    "in": 8,
+    "out": 0,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#gvinput&col03#1&2d595ca7&1&0002#{4d1e55b2-f16f-11cf-88cb-001111000030}\\kbd",
+   "vid": "00ff",
+   "pid": "bacc",
+   "version": "0001",
+   "product": "Virtual Multitouch Device",
+   "manufacturer": "DJP Inc.",
+   "serial": "123123123",
+   "usage_page": 1,
+   "usage": 6,
+   "caps": {
+    "in": 9,
+    "out": 2,
+    "feature": 0
+   }
+  },
+  {
+   "path": "\\\\?\\hid#vid_258a&pid_010c&mi_01&col05#9&f7fc849&0&0004#{4d1e55b2-f16f-11cf-88cb-001111000030}",
+   "vid": "258a",
+   "pid": "010c",
+   "version": "1100",
+   "product": "Gaming Keyboard",
+   "manufacturer": "BY Tech",
+   "serial": "",
+   "usage_page": 65280,
+   "usage": 1,
+   "caps": {
+    "in": 0,
+    "out": 0,
+    "feature": 6
+   }
+  }
+ ]
+}
