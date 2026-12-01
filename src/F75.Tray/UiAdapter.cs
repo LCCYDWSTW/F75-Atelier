@@ -18,20 +18,14 @@ namespace F75.Tray
     {
         public const int Slots = 126;
 
-        // layout.js 的 80 个地址（R1.2 CSV）
-        public static readonly int[] KeyIds = {
-            0,12,18,24,30,36,42,48,54,60,66,72,78,
-            1,7,13,19,25,31,37,43,49,55,61,67,73,79,85,
-            2,8,14,20,26,32,38,44,50,56,62,68,74,80,86,
-            3,9,15,21,27,33,39,45,51,57,63,69,81,87,
-            4,10,16,22,28,34,40,46,52,58,64,70,82,88,
-            5,11,17,35,53,59,77,83,89
-        };
+        // layout.js 的 80 个地址 / 竖条候选（统一来自 F75.Core.LedLayout）
+        public static readonly int[] KeyIds = LedLayout.KeyIds;
+        public static readonly int[] StripIds = LedLayout.StripIds;
         static readonly HashSet<int> KeyIdSet = new HashSet<int>(KeyIds);
-
-        /// 竖条灯：Esc(0) 与 F1(12) 之间的 11 颗 RGB 灯珠
-        public static readonly int[] StripIds = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
         static readonly HashSet<int> StripIdSet = new HashSet<int>(StripIds);
+
+        /// 126 槽中不属于 80 个按键的地址（竖条候选区），来自 Core
+        public static readonly int[] CandidateNonKeySlots = LedLayout.CandidateNonKeySlots;
 
         readonly object _lock = new object();
         readonly List<byte[]> _frame = new List<byte[]>(Slots);
@@ -69,6 +63,11 @@ namespace F75.Tray
         public int FirmwareEffect = -1;      // 0x12 读数：0=关 1=快闪 3=常亮 -1=未知
         public string StripError = "";
         readonly Dictionary<int, string> _stripPerLed = new Dictionary<int, string>();
+
+        // R7.4 灯位探针：只点亮指定地址，其余全黑，用于交互式目视定位
+        public bool ProbeActive;
+        public int[] ProbeIds = new int[0];
+        public string ProbeColor = "#ff00ff";
 
         public int WirelessFps = 10;
         public long WirelessPackets;      // 实际发出的 20 字节包数
@@ -298,6 +297,8 @@ namespace F75.Tray
             lock (_lock)
             {
                 if (!_online) return Result.Fail("键盘未连接，命令未发送");
+                if (StripIds.Length == 0)
+                    return Result.Fail("竖条灯 RGB 地址尚未确认（原 1–11 与主键重叠已撤回），该功能暂停；0x12 指示灯效请用键盘 Fn+左Shift");
                 try
                 {
                     if (s.TryGetPropertyValue("enabled", out var en) && en != null) StripEnabled = en.GetValue<bool>();
@@ -361,6 +362,42 @@ namespace F75.Tray
             }
             Raise();
             return Result.Good();
+        }
+
+        public Result StartProbe(IList<int> ids, string color)
+        {
+            string c = NormalizeColor(color) ?? "#ff00ff";
+            lock (_lock)
+            {
+                if (!_online) return Result.Fail("键盘未连接，无法开始测试");
+                var clean = new List<int>();
+                foreach (int id in ids)
+                {
+                    if (id < 0 || id >= Slots) return Result.Fail("地址超出 0..125");
+                    clean.Add(id);
+                }
+                ProbeIds = clean.ToArray();
+                ProbeColor = c;
+                ProbeActive = true;
+                _owner = "host";
+                _revision++;
+                RenderStatic();
+                Push();
+            }
+            Raise();
+            return Result.Good();
+        }
+
+        public Result StopProbe()
+        {
+            lock (_lock)
+            {
+                ProbeActive = false;
+                ProbeIds = new int[0];
+                lock (_frame)
+                    for (int i = 0; i < Slots; i++) _frame[i] = new byte[] { 0, 0, 0 };
+            }
+            return Release();
         }
 
         public Result Release()
@@ -479,6 +516,16 @@ namespace F75.Tray
         // ------------------------------------------------------------ 渲染
         void RenderStatic()
         {
+            if (ProbeActive)
+            {
+                var pc = ParseRgb(ProbeColor);
+                lock (_frame)
+                {
+                    for (int i = 0; i < Slots; i++) _frame[i] = new byte[] { 0, 0, 0 };
+                    foreach (int id in ProbeIds) _frame[id] = new byte[] { pc[0], pc[1], pc[2] };
+                }
+                return;
+            }
             var c = ParseRgb(_color);
             double k = _on ? _brightness / 9.0 : 0;
             var baseC = Scale(c, k);
@@ -499,7 +546,7 @@ namespace F75.Tray
 
         void RenderStripStatic()
         {
-            if (!StripEnabled)
+            if (!StripEnabled || StripIds.Length == 0)
             {
                 foreach (int id in StripIds) _frame[id] = new byte[] { 0, 0, 0 };
                 return;
@@ -527,7 +574,7 @@ namespace F75.Tray
 
         void RenderStripDynamic()
         {
-            if (!StripEnabled) { foreach (int id in StripIds) _frame[id] = new byte[] { 0, 0, 0 }; return; }
+            if (!StripEnabled || StripIds.Length == 0) { foreach (int id in StripIds) _frame[id] = new byte[] { 0, 0, 0 }; return; }
             double k = StripBrightness / 9.0;
             var baseC = ParseRgb(StripColor);
             int n = StripIds.Length;
@@ -565,6 +612,7 @@ namespace F75.Tray
 
         void RenderDynamic()
         {
+            if (ProbeActive) { RenderStatic(); return; }
             // 动态效果只作用于 80 个按键地址，诊断地址保持手动值
 
             double k = _on ? _brightness / 9.0 : 0;
@@ -679,10 +727,18 @@ namespace F75.Tray
                     bool needDyn, needKeep;
                     lock (_lock)
                     {
-                        bool keysDyn = _on && IsDynamic(_effect);
-                        bool stripDyn = StripEnabled && IsStripDynamic(StripEffect);
-                        needDyn = _owner == "host" && _online && (keysDyn || stripDyn);
-                        needKeep = _owner == "host" && _online && _device != null && _device.Kind == LinkKind.Dongle;
+                        if (ProbeActive)
+                        {
+                            needDyn = false;
+                            needKeep = _owner == "host" && _online;
+                        }
+                        else
+                        {
+                            bool keysDyn = _on && IsDynamic(_effect);
+                            bool stripDyn = StripEnabled && IsStripDynamic(StripEffect);
+                            needDyn = _owner == "host" && _online && (keysDyn || stripDyn);
+                            needKeep = _owner == "host" && _online && _device != null && _device.Kind == LinkKind.Dongle;
+                        }
                     }
                     if (needDyn)
                     {

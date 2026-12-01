@@ -99,6 +99,16 @@ static class Program
         Eq("0x8A 调色板 -> 0x00", BlockSelector.ForCommand(0x8A), (byte)0x00);
         Eq("0x83 矩阵 -> 0x01", BlockSelector.ForCommand(0x83), (byte)0x01);
 
+        Console.WriteLine("== 1b. 灯区地址不重叠 ==");
+        var overlap = LedLayout.Overlap();
+        Check("KeyIds 与 StripIds 交集必须为空", overlap.Length == 0,
+              overlap.Length == 0 ? "" : "重叠地址: " + string.Join(",", overlap));
+        Check("灯位布局整体有效", LedLayout.IsValid());
+        Check("80 键地址互不重复", new System.Collections.Generic.HashSet<int>(LedLayout.KeyIds).Count == 80);
+        var nonKey = LedLayout.CandidateNonKeySlots;
+        bool noneIsKey = System.Array.TrueForAll(nonKey, x => System.Array.IndexOf(LedLayout.KeyIds, x) < 0);
+        Check("候选非按键地址不与 80 键重叠", noneIsKey, "候选数 " + nonKey.Length);
+
         Console.WriteLine("== 2. 请求帧布局 ==");
         var req = WireFormat.BuildRequest(0x84, 128, null, BlockSelector.ForCommand(0x84));
         Eq("报表ID=6", req[0], (byte)0x06);

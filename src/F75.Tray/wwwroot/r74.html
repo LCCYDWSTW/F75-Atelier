@@ -1,0 +1,140 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>F75 Atelier · 灯位检测</title><style>
+:root{--bg:#f4f6f3;--ink:#263a35;--muted:#718079;--line:#e1e7e1;--accent:#337d71;--mint:#dcebe4;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 'Segoe UI','Microsoft YaHei UI',sans-serif}
+header{height:64px;border-bottom:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 24px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:16px}.mark{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#305c50;color:#fff}
+.shell{max-width:980px;margin:auto;padding:26px 24px 60px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 8px 30px #263a3508}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}p{margin:0;color:var(--muted);font-size:13px}
+.big{font-size:19px;font-weight:700;margin:6px 0 2px}
+.pill{display:inline-block;padding:3px 10px;border-radius:20px;background:#eef2ee;color:#4b6157;font-size:12px;margin-left:8px}
+.pill.on{background:#e4f3e7;color:#1f6b3a}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 14px;cursor:pointer}
+button:hover{border-color:#9cc0b4}button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:650}
+button.warn{border-color:#d8c08a;color:#8a5a00}
+button:disabled{opacity:.5;cursor:not-allowed}
+.stage{position:relative;margin-top:12px;background:radial-gradient(ellipse at 50% 10%,#39424e,#171c22 75%);border-radius:12px;padding:18px 14px;aspect-ratio:16.25/6.2}
+.board{position:relative;width:100%;height:100%}
+.key{position:absolute;border-radius:4px;background:linear-gradient(#333e4a,#232b34);border:1px solid #3c4855;color:#c7d3cc;font-size:9px;display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden}
+.key:hover{border-color:#62d3d9}.key.sel{outline:2px solid #62d3d9;outline-offset:-2px}
+.log{font:12px/1.6 Consolas,monospace;color:#3c4a42;background:#f7f9f5;border:1px solid #e6ece5;border-radius:9px;padding:9px;max-height:180px;overflow:auto;white-space:pre-wrap}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.hidden{display:none!important}
+</style></head><body>
+<header><div class="brand"><span class="mark">F</span> F75 Atelier · 灯位检测</div><div id="conn" class="muted" style="font-size:12px;color:#718079">正在连接…</div></header>
+<main class="shell">
+  <h1>灯位检测</h1>
+  <p>一次只测一个位置。灯会一直亮着，直到你点下面的结论。Esc 是阳性对照：先确认它能亮，再测未知位置。</p>
+
+  <section class="card">
+    <div class="row" style="justify-content:space-between">
+      <div>
+        <h2>当前测试<span class="pill" id="progress">1 / 6</span></h2>
+        <div class="big" id="itemName">阳性对照：Esc 键</div>
+        <p id="itemHint">点「开始测试」后，Esc 键会亮品红色。</p>
+      </div>
+      <div class="btns" style="margin:0">
+        <button class="primary" id="btnStart">开始测试</button>
+        <button id="btnRetest">重新测试</button>
+      </div>
+    </div>
+    <div class="btns">
+      <button id="vStrip">竖条亮了</button>
+      <button id="vKey">普通按键亮了</button>
+      <button id="vNone">都没亮</button>
+      <button class="warn" id="btnStop">停止测试并恢复原灯效</button>
+    </div>
+    <p id="answerHint" class="hidden" style="margin-top:10px;color:#8a5a00">请在下面的键盘图上点一下亮起来的那个键。</p>
+    <div class="stage" id="stage"><div class="board" id="board"></div></div>
+    <p id="pickHint" style="margin-top:8px">（只有选择「普通按键亮了」时才需要在图上点选）</p>
+  </section>
+
+  <section class="card">
+    <h2>记录</h2>
+    <div class="log" id="log">尚未开始。</div>
+  </section>
+</main>
+<script src="layout.js"></script>
+<script>
+'use strict';
+var TOKEN=new URLSearchParams(location.search).get('t');
+var keys=window.F75_KEYS||[];
+var items=[
+ {label:'阳性对照：Esc 键',hint:'点「开始测试」后，Esc 键会亮品红色。',ids:[0],control:true},
+ {label:'Esc 与 F1 之间的位置（单颗）',hint:'这个位置没有普通按键，如果亮的是竖条灯请点「竖条亮了」。',ids:[6]},
+ {label:'键盘中可能缺失的按键位置（8 个一组）',hint:'如果这一组里有普通按键亮了，点「普通按键亮了」再在图上点它。',ids:[23,29,41,47,65,71,75,76]},
+ {label:'旋钮附近的位置（单颗）',hint:'靠近右上角旋钮的位置。',ids:[84]},
+ {label:'右上区域（6 个位置一组）',hint:'如果亮的是普通按键，请在图上点选。',ids:[90,91,92,93,94,95]},
+ {label:'键盘外侧区域（30 个位置一组）',hint:'可能在键盘边缘或不存在；若无任何发光请选「都没亮」。',ids:[96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,120,121,122,123,124,125]}
+];
+var idx=0, picking=false, current=null, results=[];
+function $(id){return document.getElementById(id)}
+function log(msg){var el=$('log');var t=new Date().toLocaleTimeString();el.textContent=t+'  '+msg+'\n'+el.textContent}
+function api(path,body){
+  var url='/api/'+path+(path.indexOf('?')>=0?'&':'?')+'t='+encodeURIComponent(TOKEN);
+  var opt=body===undefined?{cache:'no-store'}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'};
+  return fetch(url,opt).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||('HTTP '+r.status));return j;});});
+}
+function renderItem(){
+  var it=items[idx];
+  $('progress').textContent=(idx+1)+' / '+items.length;
+  $('itemName').textContent=it.label;
+  $('itemHint').textContent=it.hint;
+  picking=false;$('answerHint').classList.add('hidden');
+  $('pickHint').classList.remove('hidden');
+}
+function startTest(){
+  var it=items[idx];
+  picking=false;
+  api('r74/start',{ids:it.ids,color:'#ff00ff'}).then(function(){
+    $('btnStart').disabled=true;
+    log('开始测试：'+it.label+'（'+(it.control?'阳性对照':'待确认')+'）');
+  }).catch(function(e){log('开始失败：'+e.message)});
+}
+function record(verdict,keyId){
+  var it=items[idx];
+  var row={index:idx,label:it.label,ids:it.ids,control:!!it.control,verdict:verdict,keyId:keyId==null?null:keyId};
+  results.push(row);
+  api('r74/result',row).catch(function(){});
+  var text={strip:'竖条亮了',key:'普通按键亮了 ('+keyId+')',none:'都没亮'}[verdict];
+  log('记录：'+it.label+' → '+text);
+  next();
+}
+function next(){
+  if(idx>=items.length-1){ finish(); return; }
+  idx++; renderItem(); $('btnStart').disabled=false;
+}
+function finish(){
+  log('全部项目完成，正在恢复原灯效…');
+  api('r74/stop',{}).then(function(){log('已停止测试，键盘回到自身灯效。')});
+  $('itemName').textContent='测试完成';
+  $('itemHint').textContent='结果已记录。可以关闭本页。';
+  $('btnStart').disabled=true;
+}
+function buildBoard(){
+  var board=$('board');board.innerHTML='';
+  keys.forEach(function(k){
+    var b=document.createElement('button');b.type='button';b.className='key';b.dataset.led=k.id;
+    b.textContent=(k.w<1.4?k.label:'');
+    b.style.left=(2+k.x/16.5*96)+'%';
+    b.style.top=(3.4+k.row*15.5+(k.row?3:0))+'%';
+    b.style.width=(k.w/16.5*96-.65)+'%';b.style.height='13.1%';
+    b.onclick=function(){ if(!picking)return; picking=false; $('answerHint').classList.add('hidden'); record('key',k.id); };
+    board.appendChild(b);
+  });
+}
+document.addEventListener('DOMContentLoaded',function(){
+  buildBoard();
+  api('ui/v1/state').then(function(s){ $('conn').textContent=s.state.online?'● 已连接（'+(s.state.link==='wired'?'USB 有线':'2.4G 无线')+'）':'○ 未连接'; })
+    .catch(function(){ $('conn').textContent='○ 未连接'; });
+  renderItem();
+  $('btnStart').onclick=startTest;
+  $('btnRetest').onclick=function(){ startTest(); };
+  $('vStrip').onclick=function(){ record('strip',null); };
+  $('vKey').onclick=function(){ if(picking)return; picking=true; $('answerHint').classList.remove('hidden'); $('pickHint').classList.add('hidden'); };
+  $('vNone').onclick=function(){ record('none',null); };
+  $('btnStop').onclick=function(){ api('r74/stop',{}).then(function(){ log('已停止测试并恢复原灯效。'); $('btnStart').disabled=false; }); };
+  window.addEventListener('beforeunload',function(){ try{navigator.sendBeacon('/api/r74/stop?t='+encodeURIComponent(TOKEN),new Blob(['{}'],{type:'application/json'}));}catch(e){} });
+});
+</script></body></html>

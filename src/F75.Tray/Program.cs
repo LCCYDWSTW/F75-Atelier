@@ -466,6 +466,7 @@ namespace F75.Tray
             if (path == "/" || path == "/index.html") { ServeFile(res, "index.html", "text/html; charset=utf-8", true); return; }
             if (path == "/app.js") { ServeFile(res, "app.js", "application/javascript; charset=utf-8", false); return; }
             if (path == "/layout.js") { ServeFile(res, "layout.js", "application/javascript; charset=utf-8", false); return; }
+            if (path == "/r74" || path == "/r74.html") { ServeFile(res, "r74.html", "text/html; charset=utf-8", true); return; }
             if (path == "/diagnostics" || path == "/diagnostics.html")
             {
                 if (req.QueryString["t"] != _token) { Fail(res, 403, "bad token"); return; }
@@ -476,6 +477,55 @@ namespace F75.Tray
             if (req.QueryString["t"] != _token) { Fail(res, 403, "bad token"); return; }
 
             if (path == "/api/ui/v1/state") { Write(res, OkState(), "application/json; charset=utf-8"); return; }
+            if (path == "/api/r74/start" && req.HttpMethod == "POST")
+            {
+                var body = ReadBody(req, 16384);
+                try
+                {
+                    var root = JsonNode.Parse(body) as JsonObject;
+                    var ids = new List<int>();
+                    var arr = root?["ids"] as JsonArray;
+                    if (arr != null) foreach (var it in arr) ids.Add(it.GetValue<int>());
+                    string color = root?["color"]?.GetValue<string>() ?? "#ff00ff";
+                    var r = _adapter.StartProbe(ids, color);
+                    if (!r.Ok) { FailJson(res, r.Error); return; }
+                    Write(res, "{\"ok\":true}", "application/json");
+                }
+                catch (Exception ex) { FailJson(res, "bad json: " + ex.Message); }
+                return;
+            }
+            if (path == "/api/r74/stop" && req.HttpMethod == "POST")
+            {
+                _adapter.StopProbe();
+                Write(res, "{\"ok\":true}", "application/json");
+                return;
+            }
+            if (path == "/api/r74/result" && req.HttpMethod == "POST")
+            {
+                var body = ReadBody(req, 32768);
+                try
+                {
+                    var root = JsonNode.Parse(body) as JsonObject;
+                    if (root == null) { FailJson(res, "bad json"); return; }
+                    lock (_r74Lock)
+                    {
+                        var list = new JsonArray();
+                        var existing = ReadR74();
+                        if (existing != null) foreach (var it in existing) list.Add(it.DeepClone());
+                        root["at"] = DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss");
+                        list.Add(root);
+                        File.WriteAllText(R74Path, list.ToJsonString());
+                    }
+                    Write(res, "{\"ok\":true}", "application/json");
+                }
+                catch (Exception ex) { FailJson(res, "save failed: " + ex.Message); }
+                return;
+            }
+            if (path == "/api/r74/results")
+            {
+                Write(res, "{\"ok\":true,\"results\":" + (ReadR74()?.ToJsonString() ?? "[]") + "}", "application/json; charset=utf-8");
+                return;
+            }
             if (path == "/api/ui/v1/frame") { Write(res, "{\"ok\":true,\"frame\":\"" + _adapter.FrameHex() + "\"}", "application/json; charset=utf-8"); return; }
             if (path == "/api/ui/v1/command")
             {
@@ -545,6 +595,20 @@ namespace F75.Tray
                 Write(res, OkState(), "application/json; charset=utf-8");
             }
             catch (Exception ex) { FailJson(res, "命令解析失败：" + ex.Message); }
+        }
+
+        static readonly object _r74Lock = new object();
+        static string R74Path = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "F75Atelier", "r74-results.json");
+
+        static JsonArray ReadR74()
+        {
+            try
+            {
+                if (!File.Exists(R74Path)) return new JsonArray();
+                return JsonNode.Parse(File.ReadAllText(R74Path)) as JsonArray ?? new JsonArray();
+            }
+            catch (Exception) { return new JsonArray(); }
         }
 
         static string OkState()
