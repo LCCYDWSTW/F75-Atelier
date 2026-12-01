@@ -1,0 +1,47 @@
+﻿[
+    {
+        "minute":  1,
+        "uptimeMin":  7.3,
+        "wsMB":  16.1,
+        "privateMB":  12.7,
+        "handles":  373,
+        "threads":  12,
+        "cpuPct":  0
+    },
+    {
+        "minute":  2,
+        "uptimeMin":  8.3,
+        "wsMB":  15.8,
+        "privateMB":  12.7,
+        "handles":  367,
+        "threads":  10,
+        "cpuPct":  0.002
+    },
+    {
+        "minute":  3,
+        "uptimeMin":  9.3,
+        "wsMB":  15.9,
+        "privateMB":  12.7,
+        "handles":  367,
+        "threads":  10,
+        "cpuPct":  0.003
+    },
+    {
+        "minute":  4,
+        "uptimeMin":  10.3,
+        "wsMB":  15.9,
+        "privateMB":  12.9,
+        "handles":  367,
+        "threads":  13,
+        "cpuPct":  0.003
+    },
+    {
+        "minute":  5,
+        "uptimeMin":  11.3,
+        "wsMB":  15.9,
+        "privateMB":  12.9,
+        "handles":  367,
+        "threads":  11,
+        "cpuPct":  0.002
+    }
+]

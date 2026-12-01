@@ -19,6 +19,7 @@ for ($i = 0; $i -lt 31; $i++) {
     cpuPct = [math]::Round((($cpu - $prevCpu) / 60000) * 100 / [Environment]::ProcessorCount, 3)
   }
   $prevCpu = $cpu
+  $samples | ConvertTo-Json -Depth 4 | Out-File -LiteralPath $out -Encoding utf8
   Write-Output ("第 {0} 分钟: WS {1} MB, 私有 {2} MB, 句柄 {3}, 线程 {4}, CPU {5}%" -f $samples[-1].minute, $samples[-1].workingSetMB, $samples[-1].privateMB, $samples[-1].handles, $samples[-1].threads, $samples[-1].cpuPct)
 }
 $samples | ConvertTo-Json -Depth 4 | Out-File -LiteralPath $out -Encoding utf8
